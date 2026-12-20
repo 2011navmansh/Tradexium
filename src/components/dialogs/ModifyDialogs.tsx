@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { orderType, type TradeRequest, type TradeResult } from '../../../shared/protocol';
 import { formatMoney, formatPrice, formatVolume } from '../../lib/format';
 import { closePosition, sendOrder, session } from '../../lib/session';
+import { playSound } from '../../lib/sounds';
 import { useMoneyPerUnit } from '../../lib/valuation';
 import { floorToStep } from '../../../shared/risk';
 import { validateDrag } from '../../../shared/order-plan';
@@ -231,7 +232,7 @@ export function ModifyPositionDialog({ ticket }: ModifyPositionDialogProps) {
               type="button"
               className="btn tap is-primary"
               disabled={isBusy || !isChanged || !!slError || !!tpError}
-              onClick={() => run(`Modify #${ticket} sl ${sl ? formatPrice(sl, digits) : 'none'}, tp ${tp ? formatPrice(tp, digits) : 'none'}`, () => sendOrder({ action: 'sltp', symbol: position.symbol, position: ticket, sl, tp }))}
+              onClick={() => { playSound('click'); run(`Modify #${ticket} sl ${sl ? formatPrice(sl, digits) : 'none'}, tp ${tp ? formatPrice(tp, digits) : 'none'}`, () => sendOrder({ action: 'sltp', symbol: position.symbol, position: ticket, sl, tp })); }}
             >
               Modify
             </button>

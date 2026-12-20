@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatPrice, formatVolume, roundToStep } from '../../lib/format';
 import { log, session } from '../../lib/session';
+import { playSound } from '../../lib/sounds';
 import { useVenue } from '../../lib/trading-venue';
 import { useStore } from '../../lib/store';
 
@@ -23,6 +24,7 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
   const isQuoted = bid !== undefined && ask !== undefined;
 
   const trade = async (side: 'buy' | 'sell') => {
+    playSound('click');
     setPendingSide(side);
     try {
       await onTrade(side, volume);

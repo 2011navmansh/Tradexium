@@ -4,6 +4,7 @@ import { toggleDepth } from '../lib/commands';
 import { downloadHistory } from '../lib/history-export';
 import { formatMoney, formatPrice, formatTime, formatVolume } from '../lib/format';
 import { closePosition, isTradePending, log, sendOrder, session, terminal } from '../lib/session';
+import { playSound } from '../lib/sounds';
 import { useStore } from '../lib/store';
 import { openDialog, type ToolboxTab } from '../lib/workspace';
 import { openContextMenu, openMenuAt } from '../lib/context-menu';
@@ -129,7 +130,7 @@ function PositionCard({ position, onMenu }: PositionCardProps) {
           <div className="pcard-actions">
             <button type="button" className="tap pcard-action is-close" disabled={isClosing} aria-label={`Close ${position.symbol} ${position.side} ${formatVolume(position.volume)}`} onClick={() => void closePosition(position).then(report('close'))}>{isClosing ? <span className="busy" aria-hidden /> : 'Close'}</button>
             <button type="button" className="tap pcard-action" disabled={isClosing || !canHalve} title={canHalve ? `Close ${formatVolume(half)} and keep the rest open` : 'The position is too small to close half of it'} onClick={() => void closePosition(position, half).then(report('close half of'))}>Half</button>
-            <button type="button" className="tap pcard-action is-wide" disabled={isClosing || isAtBreakEven} title="Move the stop loss to the entry price" onClick={() => void sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: position.priceOpen, tp: position.tp }, `Break-even #${position.ticket}`).then(report('break-even'))}>Break-even</button>
+            <button type="button" className="tap pcard-action is-wide" disabled={isClosing || isAtBreakEven} title="Move the stop loss to the entry price" onClick={() => { playSound('click'); void sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: position.priceOpen, tp: position.tp }, `Break-even #${position.ticket}`).then(report('break-even')); }}>Break-even</button>
             <button type="button" className="tap pcard-action" onClick={() => openDialog({ kind: 'modifyPosition', ticket: position.ticket })}>Modify</button>
             <button type="button" className="tap pcard-action is-icon" aria-label={`More actions for ${position.symbol} #${position.ticket}`} title="More actions" onClick={onMenu}><Glyph name="more" /></button>
           </div>

@@ -7,6 +7,7 @@ import { replayTradingHint } from '../../lib/replay-session';
 import { canTradeSymbol, dataOnlyHint } from '../../../shared/feeds';
 import { riskPreferences, setRiskPreferences } from '../../lib/risk-preferences';
 import { log, session, signingIn, signInName } from '../../lib/session';
+import { playSound } from '../../lib/sounds';
 import { useBacktestMoneyPerUnit } from '../../lib/backtest/runtime';
 import { useVenue } from '../../lib/trading-venue';
 import { moneyAt, useMoneyPerUnit } from '../../lib/valuation';
@@ -247,6 +248,7 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     title: `#${position.ticket} ${position.side} ${formatVolume(position.volume)} ${kind === 'sl' ? 'stop loss' : 'take profit'}`,
     moneyAt: positionMoney(position),
     onDrop: (value) => sendLevel(`pos-${position.ticket}-${kind}`, value, validateDrag({ kind, side: position.side, price: value, reference: quoteFor(position.side) }), async (next) => {
+      playSound('click');
       const result = await venue.sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: kind === 'sl' ? next : position.sl, tp: kind === 'tp' ? next : position.tp });
       log(`#${position.ticket} ${kind} to ${formatPrice(next, digits)}: ${result.isSuccess ? 'done' : result.comment}`, 'Trades');
       if (!result.isSuccess) throw new Error(result.comment);
