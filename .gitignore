@@ -1,0 +1,23 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-electron/
+dist-mobile/
+dist-web/
+release/
+
+# Logs and editor or OS files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local environment and private notes (never commit credentials)
+.env
+.env.*
+.docs/
+
+# The documentation site, built by site/build.mjs
+_site/

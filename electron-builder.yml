@@ -1,0 +1,26 @@
+appId: io.github.cyenite.tradexium
+productName: Tradexium
+copyright: Copyright © Navmansh Sen
+icon: build/icon.png
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**
+  - dist-electron/**
+  - build/icon.png
+  - package.json
+publish:
+  provider: github
+  owner: cyenite
+  repo: Tradexium
+protocols:
+  - name: Tradexium
+    schemes: [tradexium]
+win:
+  target: [nsis]
+nsis:
+  # The default name has spaces ("Tradexium Setup 2.0.0.exe"). The release job uploads files as
+  # they are, GitHub turns the spaces into dots, and latest.yml then names an installer that is not
+  # there, so Windows copies find the update and cannot download it. Hyphens survive the upload.
+  artifactName: ${productName}-Setup-${version}.${ext}

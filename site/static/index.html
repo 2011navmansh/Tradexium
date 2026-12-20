@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tradexium: the open trading terminal</title>
+<meta name="description" content="Tradexium is an open-source Windows desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts.">
+<meta name="theme-color" content="#F4F5F7">
+<meta property="og:title" content="Tradexium: the open trading terminal">
+<meta property="og:description" content="Tradexium is an open-source Windows desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts.">
+<meta property="og:image" content="docs/images/social-preview.png">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wdth,wght@75..100,400..700&display=swap">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header class="bar"><div class="frame"><a class="brand" href="./" aria-label="Tradexium home"><img src="assets/tradexium-wordmark-light.svg" alt="Tradexium" width="95" height="22"></a>
+<a class="nav wide" href="features.html">Features</a><a class="nav" href="docs/">Docs</a><a class="nav wide" href="https://github.com/cyenite/Tradexium">GitHub</a>
+<a class="button solid small" href="#download">Download</a></div></header>
+<main>
+<section class="hero"><div class="frame">
+<h1>The open trading terminal.</h1>
+<div class="intro">
+<p>One Windows desktop app for your MetaTrader 5, cTrader, Bybit and Binance accounts. Free and open source.</p>
+<div class="acts"><a class="button solid" href="#download" data-download>Download</a><a class="button line" href="docs/#/getting-started">Read the docs</a></div>
+</div>
+
+<figure class="ticket" data-ticket>
+<div class="head"><b>EURUSD</b><span>Euro vs US Dollar, 1 hour</span><span class="last num">1.08528</span></div>
+<div class="plot" data-plot>
+<canvas aria-hidden="true"></canvas>
+<div class="level target drag" data-level="target" tabindex="0" role="slider" aria-label="Take profit"><span class="chip"><span>TP</span><i data-show="targetMoney">+375.00</i><i class="wide">USD</i><i data-show="targetPrice">1.08828</i></span></div>
+<div class="level entry" data-level="entry" aria-hidden="true"><span class="chip"><span>Buy</span><i data-show="entryLots">1.25</i><i class="wide">at 1.08528</i></span></div>
+<div class="level stop drag" data-level="stop" tabindex="0" role="slider" aria-label="Stop loss"><span class="chip"><span>SL</span><i data-show="stopMoney">−250.00</i><i class="wide">USD</i><i data-show="stopPrice">1.08328</i></span></div>
+</div>
+<div class="readout">
+<div class="pick"><span id="risk-label">Risk on a 25,000.00 USD account</span>
+<div class="segments" role="radiogroup" aria-labelledby="risk-label"><button type="button" role="radio" aria-checked="false" data-risk="0.5">0.5%</button><button type="button" role="radio" aria-checked="true" data-risk="1">1%</button><button type="button" role="radio" aria-checked="false" data-risk="2">2%</button></div></div>
+<dl class="figures">
+<div><dt>Volume</dt><dd data-show="lots" aria-live="polite">1.25 lots</dd></div>
+<div><dt>At the stop</dt><dd class="loss" data-show="loss">−250.00</dd></div>
+<div><dt>At the target</dt><dd class="gain" data-show="gain">+375.00</dd></div>
+<div><dt>Reward to risk</dt><dd data-show="ratio">1.5</dd></div>
+</dl>
+</div>
+</figure>
+<p class="hint">Drag the stop or the target, or choose a different risk. This is how Tradexium sizes an order: you say what you are prepared to lose and where the stop goes, and it works out the volume. The prices here are made up.</p>
+</div></section>
+
+<section class="window" aria-labelledby="window-title"><div class="frame">
+<h2 id="window-title">Charts, orders, copying and testing in one window.</h2>
+<p class="lede">These are pictures of the app as it ships, on a demo account with invented balances.</p>
+<div class="tabs" role="tablist" aria-label="Parts of the app" data-tabs>
+<button type="button" role="tab" aria-selected="true" aria-controls="shot" data-image="trading.png" data-caption="Trade mode. Your accounts, watchlist and modes on the left, the chart in the middle, and equity and open positions on the right. Orders, stops and targets sit on the chart and can be dragged.">Trading</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="shot" tabindex="-1" data-image="ai-agent.png" data-caption="The AI Agent reads the chart in front of you and draws what it marks. It runs on the model you choose, and your balances and positions are not sent to it. This is a sample conversation.">AI Agent</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="shot" tabindex="-1" data-image="trade-copier.png" data-caption="The Trade Copier sends one master account's trades to any number of followers, across brokers, with symbol mapping and six ways to size the copies.">Trade Copier</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="shot" tabindex="-1" data-image="bar-replay.png" data-caption="Backtest mode replays history bar by bar on a simulated account, with the same tools you trade with and full statistics at the end.">Backtest</button>
+<button type="button" role="tab" aria-selected="false" aria-controls="shot" tabindex="-1" data-image="light-theme.png" data-caption="Every theme comes in light and dark, and the candle colours are yours to choose.">Light theme</button>
+</div>
+<figure class="shot" id="shot" role="tabpanel"><img src="docs/images/screenshots/trading.png" alt="Tradexium in Trade mode with a EURUSD chart and five open positions" width="1920" height="1080" data-shot>
+<figcaption data-shot-caption>Trade mode. Your accounts, watchlist and modes on the left, the chart in the middle, and equity and open positions on the right. Orders, stops and targets sit on the chart and can be dragged.</figcaption></figure>
+</div></section>
+
+<section class="part"><div class="frame">
+<h2>What you no longer rent</h2>
+<p class="lede">Traders usually pay for these separately, as Expert Advisors, VPS services and monthly subscriptions. In Tradexium they are part of the terminal. <a href="features.html">See every feature</a></p>
+<table class="ledger">
+<thead><tr><th scope="col">Instead of</th><th scope="col">Tradexium has</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td>a copier subscription</td><td>Trade Copier</td><td>One master to any number of followers, across brokers, with six sizing modes, symbol mapping and an audit export for when a prop firm asks.</td></tr>
+<tr><td>a lot size calculator</td><td>Risk-based orders</td><td>Say how much you will lose and where the stop is. Volume, commission and up to five targets are worked out for you.</td></tr>
+<tr><td>a prop firm guard EA</td><td>Equity guards</td><td>Daily loss, maximum drawdown, request caps and news blackouts, checked on every order from every source.</td></tr>
+<tr><td>a webhook bridge on a VPS</td><td>Signal API</td><td>TradingView alerts and bots become risk-sized orders, with a secret per source, rate limits and a dry run.</td></tr>
+<tr><td>a backtesting tool</td><td>Backtest mode</td><td>Replay history bar by bar on a simulated account, with realistic fills and full statistics.</td></tr>
+<tr><td>a charting subscription</td><td>Meridian charts</td><td>86 studies, 82 drawing tools, Pine Script indicators, layouts of up to 16 synced charts and bar replay.</td></tr>
+<tr><td>a journaling routine</td><td>Automatic journal</td><td>Verified trade sync to Tradescribe, with a quick review of every closed trade and a note for the day.</td></tr>
+<tr><td>a chat window beside the chart</td><td>AI Agent</td><td>It reads the chart, draws what it sees, and plays a strategy's backtest forward while you watch.</td></tr>
+</tbody>
+</table>
+</div></section>
+
+<section class="part"><div class="frame">
+<h2>Straight to your broker or exchange</h2>
+<p class="lede">Tradexium talks to each platform directly. Nothing sits in between, and one account is active at a time.</p>
+<dl class="venues">
+<div><dt>MetaTrader 5</dt><dd>Brokers and prop firms that run the MT5 web terminal. Type the server name and Tradexium finds its address among about 2,800 servers.</dd></div>
+<div><dt>cTrader</dt><dd>Any broker with cTrader accounts, through your own Open API application and a cTrader ID sign-in.</dd></div>
+<div><dt>Bybit</dt><dd>USDT and USDC perpetuals and futures, on demo trading, live or testnet.</dd></div>
+<div><dt>Binance</dt><dd>USDⓈ-M futures on demo trading or live, with an HMAC key or an Ed25519 key you generate yourself.</dd></div>
+</dl>
+<p class="lede">Charts can also show any Hyperliquid market with no account at all, and your TradingView drawings stay in step both ways. <a href="docs/#/user-guide/connections">See every connection</a></p>
+</div></section>
+
+<section class="part"><div class="frame">
+<h2>When the connection drops mid-order</h2>
+<p class="lede">A request shows as out until the broker answers. If the line goes first, Tradexium tells you exactly that and does not send the order again by itself.</p>
+<div class="pair">
+<div class="message" role="img" aria-label="The message Tradexium shows when an order's outcome is unknown">
+<b>Order outcome is unknown</b>
+<p>"Close EURUSD buy 1.20" was sent, and the connection dropped before the broker answered. It may or may not have gone through. Check Positions and History before sending it again. Tradexium will not send it again by itself.</p>
+<div class="acts"><span>Check positions</span><span>I have checked</span></div>
+</div>
+<ul class="facts">
+<li><b>Saved passwords and keys</b> are encrypted with your system keychain. API keys that can withdraw funds are refused.</li>
+<li><b>Equity guards apply to every order</b>, whether it came from you, the copier, a webhook or the agent.</li>
+<li><b>Sync is encrypted on your computer</b> before anything leaves it.</li>
+<li><b>The source is open</b>, under the AGPL. Read how it talks to your broker, build it yourself, change what you do not like.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="part" id="download"><div class="frame">
+<h2>Download Tradexium</h2>
+<p class="lede">Installers are on the releases page. Builds are not code-signed yet, so the first launch asks once; <a href="docs/#/getting-started">Getting started</a> says what to press.</p>
+<div class="files">
+<a href="https://github.com/cyenite/Tradexium/releases/latest" data-os="windows"><b>Windows</b><span>An installer. Updates itself, and never restarts while your copier is running.</span><em>Releases</em></a>
+</div>
+<div class="source">
+<p class="prose">Or build it yourself. You need Node.js 22.12 or later; the <a href="docs/#/development/architecture">architecture guide</a> explains how the parts fit together.</p>
+<pre><span class="c"># Clone, install and start in development mode</span>
+git clone https://github.com/cyenite/Tradexium.git
+cd Tradexium
+npm ci
+npm run dev</pre>
+</div>
+</div></section>
+
+<section class="part"><div class="frame">
+<h2>Documentation</h2>
+<p class="lede">A guide for every part of the app. The <a href="docs/design-system/index.html">design system</a> is published too.</p>
+<div class="index"><a href="docs/#/getting-started"><b>Getting started</b><span>Install, log in and find your way around.</span></a><a href="docs/#/user-guide/trading"><b>Trading</b><span>Charts, layouts, orders and trading from the chart.</span></a><a href="docs/#/user-guide/accounts-and-brokers"><b>Accounts and brokers</b><span>Logging in, saved accounts and the brokers checked so far.</span></a><a href="docs/#/user-guide/risk-and-automation"><b>Risk and automation</b><span>Risk-based orders, position management and equity guards.</span></a><a href="docs/#/user-guide/backtesting"><b>Backtesting</b><span>Sessions, placing orders, fills and statistics.</span></a><a href="docs/#/user-guide/ai-agent"><b>AI Agent</b><span>Connecting a model, chart reads, strategy runs and forecasts.</span></a><a href="docs/#/user-guide/trade-copier"><b>Trade Copier</b><span>Copying trades between accounts.</span></a><a href="docs/#/user-guide/signal-api"><b>Signal API</b><span>The webhook reference for TradingView and bots.</span></a><a href="docs/#/user-guide/keyboard-shortcuts"><b>Keyboard shortcuts</b><span>Every shortcut in one place.</span></a><a href="docs/#/troubleshooting"><b>Troubleshooting</b><span>Common problems and their fixes.</span></a></div>
+<p class="risk"><b>Risk warning.</b> Trading foreign exchange, CFDs and other leveraged products carries a high level of risk and may not be suitable for all investors. Tradexium is provided "as is", without warranty of any kind. Test every feature on a demo account before using it with real money. You are responsible for every order placed from your accounts.</p>
+</div></section>
+</main>
+<footer><div class="frame">
+<nav aria-label="Footer"><a href="https://github.com/cyenite/Tradexium">GitHub</a><a href="https://github.com/cyenite/Tradexium/releases">Releases</a><a href="docs/">Documentation</a><a href="docs/#/roadmap">Roadmap</a><a href="https://github.com/cyenite/Tradexium/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/cyenite/Tradexium/blob/main/SECURITY.md">Security</a><a href="https://github.com/cyenite/Tradexium/blob/main/LICENSE">AGPL-3.0</a></nav>
+<p>Tradexium is an independent open-source project, not affiliated with, endorsed by or sponsored by MetaQuotes Ltd., TradingView, Inc., Spotware or any broker or exchange. MetaTrader, cTrader, TradingView and the broker and exchange names are trademarks of their owners. Created by Navmansh Sen.</p>
+</div></footer>
+<script src="site.js" defer></script>
+</body>
+</html>

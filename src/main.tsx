@@ -1,0 +1,75 @@
+import './lib/legacy-storage';
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App';
+import { startOnboarding } from './lib/onboarding';
+import { log, startSession } from './lib/session';
+import { startTradingAccess } from './lib/trading-access';
+import { hasWindowButtons, windowFrame } from './lib/window-frame';
+import { startBrokerSymbols } from './lib/broker-symbols';
+import { startWatchlists } from './lib/watchlists';
+import { startWatchStats } from './lib/watch-stats';
+import { startAutomation } from './lib/automation';
+import { startJournaling } from './lib/journaling';
+import { startUpdates } from './lib/updates';
+import { startTickBars } from './lib/mt5-provider';
+import { startFeedQuotes } from './lib/feed-symbols';
+import { registerMt5Studies } from './lib/mt5-studies';
+import { startTheming } from './lib/theme';
+import { startAppZoom } from './lib/app-zoom';
+import { startImportedThemes } from './lib/custom-themes';
+import { startSymbolDrawings } from './lib/symbol-drawings';
+import { startTradingViewSync } from './lib/tradingview-sync';
+import { startDrawingTemplates } from './lib/drawing-templates';
+import { startPineScripts } from './lib/pine/pine-scripts';
+import { startIndicatorFavorites } from './lib/indicator-favorites';
+import { startTimeframeFavorites } from './lib/timeframe-favorites';
+import { startDrawingTools } from './lib/drawing-tools';
+import { startAgentTools } from './lib/agent/chart-tools';
+import { startAgent } from './lib/agent/agent';
+import './styles/ds.css';
+import './styles/base.css';
+import './styles.css';
+import './styles/shell.css';
+import './styles/charts.css';
+import './styles/trading.css';
+import './styles/pages.css';
+import './styles/accounts.css';
+import './styles/settings.css';
+import './styles/agent.css';
+import './styles/onboarding.css';
+
+document.body.classList.add(`platform-${window.terminal.platform}`);
+window.terminal.on('fullScreen', (isFullScreen) => document.body.classList.toggle('is-full-screen', isFullScreen));
+if (hasWindowButtons) document.body.classList.add('has-window-buttons');
+window.terminal.on('maximised', (isMaximised) => windowFrame.set({ isMaximised }));
+startAppZoom();
+startTheming();
+registerMt5Studies();
+startTickBars();
+startFeedQuotes();
+startSession();
+startTradingAccess();
+startOnboarding();
+startBrokerSymbols();
+startWatchlists();
+startWatchStats();
+startSymbolDrawings();
+startTradingViewSync();
+startDrawingTemplates();
+startImportedThemes();
+startPineScripts();
+startIndicatorFavorites((message) => log(message, 'Charts'));
+startTimeframeFavorites();
+startDrawingTools();
+startAutomation();
+startJournaling();
+startUpdates();
+startAgentTools();
+startAgent();
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

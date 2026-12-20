@@ -1,0 +1,81 @@
+{
+  "name": "tradexium",
+  "productName": "Tradexium",
+  "version": "2.4.0",
+  "description": "Windows desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts, with pro charts, risk-based orders, a trade copier, prop firm guards, a webhook signal API, backtesting and an AI agent.",
+  "keywords": [
+    "trading",
+    "metatrader",
+    "mt5",
+    "forex",
+    "electron",
+    "copy-trading",
+    "trade-copier",
+    "desktop"
+  ],
+  "homepage": "https://github.com/cyenite/Tradexium#readme",
+  "bugs": {
+    "url": "https://github.com/cyenite/Tradexium/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cyenite/Tradexium.git"
+  },
+  "author": "Navmansh Sen",
+  "license": "AGPL-3.0-only",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "main": "dist-electron/electron/main.js",
+  "scripts": {
+    "dev": "concurrently -k -n vite,electron \"vite\" \"npm:dev:electron\"",
+    "dev:electron": "tsc -p tsconfig.electron.json && wait-on tcp:5199 && cross-env TRADEXIUM_DEV_URL=http://localhost:5199 electron .",
+    "build": "tsc -p tsconfig.json --noEmit && vite build && tsc -p tsconfig.electron.build.json && tsx scripts/embed-endpoints.ts",
+    "start": "electron .",
+    "mobile:dev": "vite --config vite.mobile.config.mts",
+    "mobile:build": "tsc -p tsconfig.web.json --noEmit && vite build --config vite.mobile.config.mts",
+    "mobile:preview": "vite preview --config vite.mobile.config.mts",
+    "dev:web": "vite --config vite.web.config.mts",
+    "build:web": "tsc -p tsconfig.web.json --noEmit && vite build --config vite.web.config.mts && vite build --config vite.mobile.config.mts --mode web",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.web.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "test": "tsx --test src/lib/*.test.ts src/lib/*/*.test.ts electron/*.test.ts src/web/*.test.ts src/web/*/*.test.ts shared/*.test.ts packages/meridian-charts/src/*.test.ts packages/meridian-charts/src/*/*.test.ts mobile/src/*.test.ts",
+    "probe:mt5-web": "tsx scripts/mt5-web-probe.ts",
+    "verify:terminals": "tsx scripts/verify-known-terminals.ts",
+    "dist": "npm run build && electron-builder --win",
+    "dist:win": "npm run build && electron-builder --win",
+    "check": "npm run typecheck && npm test && npm run build",
+    "icons": "electron scripts/render-icons.cjs"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ws": "8.23.2"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/nunito": "5.3.1",
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@noble/ciphers": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@types/ws": "8.18.2",
+    "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "^4.14.1",
+    "buffer": "6.0.3",
+    "concurrently": "10.1.0",
+    "cross-env": "10.1.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "fflate": "0.8.4",
+    "pinets": "0.13.1",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "wait-on": "9.5.1"
+  }
+}

@@ -1,0 +1,193 @@
+import { defineIndicator, timeframeMs, type Bar } from '@meridian/charts';
+import { isBrokerSymbol } from '../../../shared/feeds';
+import { chartProvider } from '../feed-provider';
+import { removeFavoriteIndicators } from '../indicator-favorites';
+import { log, session } from '../session';
+import { Store } from '../store';
+import { resolverFor } from '../watchlists';
+import { newId, updateChart, workspace, type ChartConfig } from '../workspace';
+import { restorePineScripts, type PineOrigin, type PineScript } from './pine-record';
+import { inspectPine, setPineBarSource } from './pine-runtime';
+import { chartTimeframeOf, pineSourceProblem, pineStudyType, readPineHeader } from './pine-script';
+import { pineStudyDefinition, type PineStudyHost } from './pine-study';
+import { tradingViewScriptSource } from '../tradingview';
+import { deleteScripts, loadScriptRecords, loadSource, saveScript, saveSource } from './pine-storage';
+
+// Pine scripts the user imported, each registered as a chart study that runs in the Pine
+// workers. They load from IndexedDB at startup; charts wait for `pineScriptsReady` before
+// restoring their studies, or a saved Pine study would be dropped as unknown.
+
+export type { PineOrigin, PineScript } from './pine-record';
+
+export { pineStudyPrefix, pineStudyType } from './pine-script';
+
+// Bars fetched for request.security(): at most this many per request.
+const SECURITY_BARS = 5000;
+
+const registered = new Map<string, () => void>();
+
+const noticed = new Set<string>();
+
+const sources = new Map<string, Promise<string>>();
+
+export const pineScripts = new Store<{ scripts: readonly PineScript[] }>({ scripts: [] });
+
+// A TradingView script synced from another computer arrives without its source (sync carries a
+// thousand imported scripts as references, not megabytes of code), so it is fetched on first use.
+async function savedOrFetchedSource(id: string): Promise<string> {
+  const saved = await loadSource(id);
+  if (saved !== undefined) return saved;
+  const origin = (pineScripts.get().scripts.find((script) => script.id === id) ?? pending.get(id))?.origin;
+  if (origin?.kind !== 'tradingview') throw new Error('The script\'s source is missing; import it again.');
+  const fetched = await tradingViewScriptSource(origin.scriptId, origin.version);
+  await saveSource(id, fetched);
+  return fetched;
+}
+
+function sourceOf(id: string): Promise<string> {
+  let source = sources.get(id);
+  if (!source) {
+    source = savedOrFetchedSource(id);
+    source.catch(() => sources.delete(id));
+    sources.set(id, source);
+  }
+  return source;
+}
+
+const studyHost: PineStudyHost = {
+  source: sourceOf,
+  symbolInfo: (symbol) => {
+    const spec = session.get().symbols[symbol];
+    return { tickSize: spec ? spec.tickSize || spec.point || 10 ** -spec.digits : 0, description: spec?.description ?? symbol };
+  },
+  onUnsupported: (script, unsupported) => {
+    if (noticed.has(script.id)) return;
+    noticed.add(script.id);
+    log(`${script.name}: ${unsupported.join(' and ')} ${unsupported.length > 1 ? 'are' : 'is'} not drawn yet.`, 'Charts');
+  },
+};
+
+function register(script: PineScript): void {
+  registered.get(script.id)?.();
+  registered.set(script.id, defineIndicator(pineStudyDefinition(script, studyHost)));
+}
+
+// Resolves once saved scripts are registered, failed loads included: charts must not wait forever.
+export const pineScriptsReady: Promise<void> = (typeof indexedDB === 'undefined' ? Promise.resolve([]) : loadScriptRecords())
+  .then((records) => {
+    const scripts = restorePineScripts(records).sort(byRank);
+    scripts.forEach(register);
+    pineScripts.set({ scripts });
+  })
+  .catch((error: unknown) => log(`Pine scripts could not be loaded: ${(error as Error).message}`, 'Charts'));
+
+// Popular-list scripts in their list order, then everything else by name.
+export function byRank(left: PineScript, right: PineScript): number {
+  const rankOf = (script: PineScript) => (script.origin.kind === 'tradingview' && script.origin.rank ? script.origin.rank : Infinity);
+  return rankOf(left) - rankOf(right) || left.name.localeCompare(right.name);
+}
+
+// The bars for request.security(): a data feed's symbol as named (HYPERLIQUID:BTC), else the broker's,
+// from the symbol the script names (an exchange prefix such as OANDA: is dropped) or the broker's own
+// name for the same instrument.
+async function securityBars(symbol: string, pineTimeframe: string, limit?: number, from?: number, to?: number): Promise<Bar[]> {
+  const timeframe = chartTimeframeOf(pineTimeframe);
+  const { symbols } = session.get();
+  const name = isBrokerSymbol(symbol) ? resolverFor(symbols)(symbol) : symbol;
+  if (!name) throw new Error(`${symbol} is not available on this account.`);
+  const span = from && to ? Math.ceil((to - from) / timeframeMs(timeframe)) + 2 : 0;
+  const bars = await chartProvider.getBars(name, timeframe, { limit: Math.min(SECURITY_BARS, Math.max(limit ?? 0, span, 500)), ...(to ? { to: to + 1 } : {}) });
+  return from ? bars.filter((bar) => bar.time >= from) : bars;
+}
+
+export function startPineScripts(): void {
+  setPineBarSource(securityBars);
+}
+
+type Indicators = ChartConfig['indicators'];
+
+function forEachChartStudy(type: string, change: (indicators: Indicators, type: string) => Indicators): void {
+  for (const chart of workspace.get().charts) {
+    if (chart.indicators.some((indicator) => indicator.kind === type)) updateChart(chart.id, (current) => ({ indicators: change(current.indicators, type) }));
+  }
+}
+
+export function findTradingViewScript(scriptId: string): PineScript | undefined {
+  return pineScripts.get().scripts.find((script) => script.origin.kind === 'tradingview' && script.origin.scriptId === scriptId);
+}
+
+// Checks, reads, saves and registers a script. A script imported again from the same TradingView
+// page replaces the earlier copy and keeps its id, so charts showing it pick up the new version.
+// `isQuiet` leaves the list as it is, for a bulk import to refresh it in batches (`showPineScripts`).
+export async function importPineScript(source: string, origin: PineOrigin, isQuiet = false): Promise<PineScript> {
+  const problem = pineSourceProblem(source);
+  if (problem) throw new Error(problem);
+  const declaration = await inspectPine(source);
+  const header = readPineHeader(source);
+  const existing = origin.kind === 'tradingview' ? findTradingViewScript(origin.scriptId) : undefined;
+  const script: PineScript = {
+    id: existing?.id ?? newId(),
+    name: declaration.title,
+    shortName: declaration.shortTitle,
+    // The copyright line names who the licence's attribution is owed to; the publisher may differ.
+    author: header.author ?? (origin.kind === 'tradingview' && origin.author ? origin.author : null),
+    license: header.license,
+    importedAt: Date.now(),
+    overlay: declaration.overlay,
+    origin,
+    inputs: declaration.inputs,
+  };
+  await saveScript(script, source);
+  sources.set(script.id, Promise.resolve(source));
+  noticed.delete(script.id);
+  register(script);
+  pending.set(script.id, script);
+  if (!isQuiet) showPineScripts();
+  // A chart keeps the definition its study was added with; new ids make charts add it afresh.
+  if (existing) forEachChartStudy(pineStudyType(script.id), (indicators, type) => indicators.map((indicator) => (indicator.kind === type ? { ...indicator, id: newId() } : indicator)));
+  return script;
+}
+
+export const pineScriptSource = (id: string): Promise<string> => sourceOf(id);
+
+// A script from another computer: saved and registered as it is, keeping its id. Charts showing
+// it get their new study ids through their own synced records. Without a source (a TradingView
+// script) the one saved here is kept while it is the same version, else fetched on first use.
+export async function putSyncedPineScript(script: PineScript, source: string | undefined): Promise<void> {
+  const saved = pineScripts.get().scripts.find((candidate) => candidate.id === script.id)?.origin;
+  const isSameVersion = saved?.kind === 'tradingview' && script.origin.kind === 'tradingview' && saved.scriptId === script.origin.scriptId && saved.version === script.origin.version;
+  await saveScript(script, source ?? (isSameVersion ? undefined : null));
+  if (source !== undefined) sources.set(script.id, Promise.resolve(source));
+  else if (!isSameVersion) sources.delete(script.id);
+  noticed.delete(script.id);
+  register(script);
+  pineScripts.set((state) => ({ scripts: [...state.scripts.filter((candidate) => candidate.id !== script.id), script].sort(byRank) }));
+}
+
+// Scripts registered but not yet in the list.
+const pending = new Map<string, PineScript>();
+
+export function showPineScripts(): void {
+  if (!pending.size) return;
+  const added = [...pending.values()];
+  pending.clear();
+  pineScripts.set((state) => ({ scripts: [...state.scripts.filter((script) => !added.some((candidate) => candidate.id === script.id)), ...added].sort(byRank) }));
+}
+
+// Removes the scripts and takes their studies off every chart.
+export function removePineScripts(ids: readonly string[]): void {
+  const types = new Set(ids.map(pineStudyType));
+  removeFavoriteIndicators([...types]);
+  for (const chart of workspace.get().charts) {
+    if (chart.indicators.some((indicator) => types.has(indicator.kind))) updateChart(chart.id, (current) => ({ indicators: current.indicators.filter((indicator) => !types.has(indicator.kind)) }));
+  }
+  for (const id of ids) {
+    registered.get(id)?.();
+    registered.delete(id);
+    sources.delete(id);
+    pending.delete(id);
+  }
+  const removed = new Set(ids);
+  pineScripts.set((state) => ({ scripts: state.scripts.filter((script) => !removed.has(script.id)) }));
+  deleteScripts(ids).catch((error: unknown) => log(`Pine scripts could not be removed from disk: ${(error as Error).message}`, 'Charts'));
+}
