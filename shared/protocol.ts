@@ -594,5 +594,7 @@ export interface TerminalApi {
   zoom(step: ZoomStep): Promise<number>;
   // "maximise" restores a window that is already maximised or full screen.
   windowAction(action: WindowAction): Promise<void>;
+  // Raises the OS notification for a fired alert and flashes the taskbar until it is seen.
+  notifyAlert(title: string, body: string): Promise<void>;
   platform: string;
 }

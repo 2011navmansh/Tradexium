@@ -17,6 +17,7 @@ import { orderType } from '../../shared/protocol';
 import { isBrokerSymbol } from '../../shared/feeds';
 import { Store } from './store';
 import { checkPriceAlerts, priceAlerts } from './price-alerts';
+import { playSound } from './sounds';
 
 declare global {
   interface Window {
@@ -256,6 +257,28 @@ export function closePosition(position: Position, volume = position.volume): Pro
   });
 }
 
+// Every link normalises order states to the same numbers, and 4 is a filled order.
+const ORDER_STATE_FILLED = 4;
+
+// The filled chime: a pending order reaching its entry, a fresh market order that is already
+// filled, or a position the trade server closed on its own stop or target. A close this window
+// asked for is tracked as a pending trade, so it stays quiet. An empty previous state is the
+// first sync after a sign-in, which is not an event worth a sound.
+function announceOrderFills(previous: SessionState, orders: Order[], positions: Position[]): void {
+  if (!previous.orders.length && !previous.positions.length) return;
+  const openTickets = new Set(positions.map((position) => position.ticket));
+  const askedFor = new Set(previous.pendingTrades.map((trade) => trade.position));
+  const filled = orders.some((order) => {
+    const before = previous.orders.find((candidate) => candidate.ticket === order.ticket);
+    const type = orderType(order.type);
+    if (!type) return false;
+    if (before) return type.isPending && before.state !== ORDER_STATE_FILLED && order.state === ORDER_STATE_FILLED;
+    return !type.isPending && order.state === ORDER_STATE_FILLED;
+  });
+  const closed = previous.positions.some((old) => !openTickets.has(old.ticket) && !askedFor.has(old.ticket));
+  if (filled || closed) playSound('orderFilled');
+}
+
 export function startSession(): void {
   terminal.on('accounts', (accounts) => session.set({ accounts, hasListedAccounts: true, profileId: accounts.find((profile) => profile.isActive)?.id ?? null }));
   terminal.on('accountChanged', ({ id }) => {
@@ -291,7 +314,10 @@ export function startSession(): void {
       };
     });
   });
-  terminal.on('trade', (trade) => session.set({ account: trade.account, orders: trade.orders, positions: trade.positions }));
+  terminal.on('trade', (trade) => {
+    announceOrderFills(session.get(), trade.orders, trade.positions);
+    session.set({ account: trade.account, orders: trade.orders, positions: trade.positions });
+  });
   terminal.on('journal', (entry) => session.set((state) => ({ journal: [...state.journal.slice(-JOURNAL_LIMIT + 1), entry] })));
   void terminal.link().then((link) => {
     session.set({ link });

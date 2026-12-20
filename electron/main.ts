@@ -1,5 +1,5 @@
 import './storage-identity';
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, session, shell, Notification, type MenuItemConstructorOptions } from 'electron';
 
 import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
@@ -680,6 +680,26 @@ ipcMain.handle('window:action', (event, action: unknown) => {
     else if (window.isMaximized()) window.unmaximize();
     else window.maximize();
   }
+});
+// A fired price alert: flash the taskbar until the window is seen, and raise the OS notification.
+ipcMain.handle('alerts:notify', (_event, payload: unknown) => {
+  if (!window || typeof payload !== 'object' || payload === null) return;
+  const { title, body } = payload as { title?: unknown; body?: unknown };
+  if (typeof title !== 'string' || typeof body !== 'string') return;
+  window.flashFrame(true);
+  const stopFlashing = () => {
+    window?.flashFrame(false);
+    window?.removeListener('focus', stopFlashing);
+  };
+  window.on('focus', stopFlashing);
+  const notification = new Notification({ title, body });
+  notification.on('click', () => {
+    if (window && !window.isFocused()) {
+      window.show();
+      window.focus();
+    }
+  });
+  notification.show();
 });
 ipcMain.handle('settings:save', async (_event, next: ConnectionSettings) => changeConnection(async () => {
   await saveSettings(next);

@@ -96,6 +96,11 @@ const terminal: TerminalApi = {
   saveSettings: async () => { throw new DesktopOnlyError('Broker connections'); },
   zoom: async () => { throw new DesktopOnlyError('Interface zoom'); },
   windowAction: async () => undefined,
+  notifyAlert: async (title: string, body: string) => {
+    if (typeof Notification === 'undefined' || Notification.permission === 'denied') return;
+    if (Notification.permission !== 'granted') await Notification.requestPermission();
+    if (Notification.permission === 'granted') new Notification(title, { body });
+  },
   platform: 'web',
 };
 

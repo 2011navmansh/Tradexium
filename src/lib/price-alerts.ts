@@ -1,7 +1,8 @@
 import type { Tick } from '../../shared/protocol';
 import { log } from './session';
 import { Store } from './store';
-import { evaluateAlert, restoreAlerts, type PriceAlert } from './price-alerts-model';
+import { alertConditions, evaluateAlert, restoreAlerts, type PriceAlert } from './price-alerts-model';
+import { playSound } from './sounds';
 
 const key = 'tradexium.price-alerts.v1';
 let saved: PriceAlert[] = [];
@@ -22,4 +23,8 @@ export function checkPriceAlerts(tick: Tick, profileId: string | null): void {
   try { updateAlerts(alerts); }
   catch { priceAlerts.set({ alerts }); log('Alert state could not be saved; keep the app open to avoid repeated alerts after restarting.', 'Alerts'); }
   for (const alert of triggered) log(`${alert.symbol}: ${alert.condition} ${alert.price} reached.`, 'Alerts');
+  // Flash the taskbar and raise the OS notification, then sound the alarm.
+  const summary = triggered.map((alert) => `${alert.symbol} ${alertConditions.find((item) => item.key === alert.condition)?.label ?? alert.condition} ${alert.price}`).join(' · ');
+  void window.terminal.notifyAlert('Price alert reached', summary).catch(() => undefined);
+  playSound('alert');
 }
