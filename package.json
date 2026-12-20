@@ -1,7 +1,7 @@
 {
   "name": "tradexium",
   "productName": "Tradexium",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "Windows desktop trading terminal for MetaTrader 5, cTrader, Bybit and Binance accounts, with pro charts, risk-based orders, a trade copier, prop firm guards, a webhook signal API, backtesting and an AI agent.",
   "keywords": [
     "trading",

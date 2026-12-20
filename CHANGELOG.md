@@ -7,6 +7,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-20
+
+### Added
+
+- **Ask and bid price lines on the chart.** The ask price line sits above the market and the bid
+  price line marks where the latest candle trades, each with its own label on the price axis and
+  settings at the top of Scales to show or hide its line and label, pick its colour and set its
+  width.
+
 ### Changed
 
 - **Sync across computers removed.** The account/GitHub/file sync feature is gone: no Tradexium
@@ -997,7 +1006,8 @@ First public release of Tradexium, under the MIT License.
 - **Project files:** documentation under `docs/`, a contributing guide, code of conduct, security
   policy, issue and pull request templates, and CI on Linux, macOS and Windows.
 
-[Unreleased]: https://github.com/cyenite/Tradexium/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/cyenite/Tradexium/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/cyenite/Tradexium/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/cyenite/Tradexium/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/cyenite/Tradexium/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/cyenite/Tradexium/compare/v2.1.1...v2.2.0

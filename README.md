@@ -919,7 +919,7 @@ The feature list is also on the website:
 
 ## Project status
 
-Tradexium is young software, currently at **2.4.0**. Its behaviour has been verified mainly against
+Tradexium is young software, currently at **2.5.0**. Its behaviour has been verified mainly against
 the MetaQuotes demo server, with brokers including FTMO, Pepperstone and XM confirmed reachable and
 their accounts tested. Margin figures, trade history arrows on the chart, reports, more indicator
 and object controls and even broader broker coverage are still in progress; the
