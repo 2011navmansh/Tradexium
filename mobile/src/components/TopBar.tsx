@@ -7,6 +7,8 @@ import { Icon } from './Icon';
 export interface Crosshair {
   readonly time: number;
   readonly bar: Bar;
+  readonly change: number | null;
+  readonly changePercent: number | null;
 }
 
 interface TopBarProps {
@@ -126,6 +128,9 @@ function CrosshairReadout({ symbol, crosshair }: CrosshairReadoutProps) {
     <div className="top-quote is-readout">
       <b className={`num ${tone}`}>{formatPrice(close, digits)}</b>
       <small className="num">{timeFormat.format(crosshair.time)} · H {formatPrice(high, digits)} L {formatPrice(low, digits)}</small>
+      {crosshair.change !== null && (
+        <small className={`num ${crosshair.change >= 0 ? 'is-up' : 'is-down'}`}>{formatSigned(crosshair.change, digits)} {formatPercent(crosshair.changePercent ?? 0)}</small>
+      )}
     </div>
   );
 }

@@ -26,6 +26,7 @@ import { DrawBar } from './DrawBar';
 import { DrawToolsSheet } from './DrawToolsSheet';
 import { FeedNotice } from './FeedNotice';
 import { FiredBanner } from './FiredBanner';
+import { Icon } from './Icon';
 import { mt5 } from '../host/mt5';
 import { IndicatorSheet } from './IndicatorSheet';
 import { MiniChart } from './MiniChart';
@@ -58,6 +59,7 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [isReplaying, setIsReplaying] = useState(false);
+  const [isCrosshair, setIsCrosshair] = useState(false);
   const [chart, setChart] = useState<MeridianChart | null>(null);
   const [crosshair, setCrosshair] = useState<Crosshair | null>(null);
   const { symbol, layout, chartSettings, timeframe, priceStyle, indicators, watchlist, pinnedFrames } = useStore(prefs, selectChart);
@@ -129,7 +131,10 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
     }
   };
 
-  useEffect(() => chart?.onHover((hover) => setCrosshair(hover.time !== null && hover.ohlc ? { time: hover.ohlc.time, bar: hover.ohlc } : null)), [chart]);
+  useEffect(() => chart?.onHover((hover) => setCrosshair(hover.time !== null && hover.ohlc ? { time: hover.ohlc.time, bar: hover.ohlc, change: hover.change, changePercent: hover.changePercent } : null)), [chart]);
+
+  // The MT5-like cursor button: arming it leaves a crosshair on the chart that a finger drags.
+  useEffect(() => { chart?.setCrosshairMode(isCrosshair); }, [chart, isCrosshair]);
 
   // Steps through the watchlist in its own order, wrapping at either end. A market on the chart
   // that is not in the watchlist steps to the watchlist's first or last.
@@ -165,6 +170,9 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
       <div className="chart-stage" data-layout={layout}>
         <div className="chart-cell is-primary">
           <ChartView settings={chartSettings} theme={theme} symbol={symbol} timeframe={timeframe} priceStyle={priceStyle} isLive={isLive} onChart={setChart} />
+          <button className={isCrosshair ? 'crosshair-fab tap is-on' : 'crosshair-fab tap'} aria-pressed={isCrosshair} aria-label="Crosshair cursor" onClick={() => setIsCrosshair(!isCrosshair)}>
+            <Icon name="crosshair" size={18} />
+          </button>
         </div>
         {others.map((name) => <MiniChart key={name} settings={chartSettings} theme={theme} symbol={name} timeframe={timeframe} priceStyle={priceStyle} isLive={isLive} />)}
       </div>

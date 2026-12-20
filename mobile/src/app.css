@@ -260,6 +260,11 @@ li { list-style: none; }
 .cell-label { position: absolute; top: 6px; left: 8px; z-index: 2; display: inline-flex; align-items: baseline; gap: 7px; height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in srgb, var(--menu) 94%, transparent); font-size: 12.5px; color: var(--label2); }
 .cell-label b { font-weight: 600; color: var(--label); }
 .chart-stage[data-layout="quad"] .cell-label span:last-child { display: none; }
+
+/* The MT5-like cursor button floating over the main chart: arms the staying crosshair. */
+.crosshair-fab { position: absolute; right: 10px; bottom: 12px; z-index: 3; width: 42px; height: 42px; display: inline-flex; align-items: center; justify-content: center; border-radius: calc(14px * var(--rs)); background: var(--card); color: var(--label); box-shadow: var(--menu-shadow); }
+.crosshair-fab:active { background: var(--card-hi); }
+.crosshair-fab.is-on { background: var(--accent); color: var(--on-accent); }
 .action-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .action-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-height: 112px; padding: 12px; border-radius: calc(16px * var(--rs)); background: var(--card); text-align: left; }
 .action-tile:disabled { opacity: 0.6; }
