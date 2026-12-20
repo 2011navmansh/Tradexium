@@ -377,7 +377,7 @@ const ZOOM_EASE_MS = 45;
 // Wheel zoom of the price scale: a notch widens or narrows the range by 15%, eased over frames so
 // a spin glides smoothly instead of stepping.
 const SCALE_ZOOM_NOTCH = 1.15;
-const SCALE_ZOOM_EASE_MS = 60;
+const SCALE_ZOOM_EASE_MS = 130;
 const ZOOM_REST = 0.004;
 const ZOOM_BUTTON_NOTCHES = 2.4;
 const RETURN_MS = 360;
@@ -1991,7 +1991,7 @@ export class MeridianChart {
     const p = this.point(event);
     // A press on the price scale's "+" badge opens its menu, in every cursor mode.
     const button = this.scaleButtonAt(this.hover ?? p);
-    if (button && !this.tool && Math.hypot(p.x - button.x, p.y - button.y) <= 12) {
+    if (button && !this.tool && Math.hypot(p.x - button.x, p.y - button.y) <= 14) {
       this.openScalePriceMenu(this.panes[0].scale.yToPrice(button.y), p);
       return;
     }
@@ -3665,11 +3665,15 @@ export class MeridianChart {
     const { from, to } = this.timeScale.visible();
     const hasBars = this.barList.length > 0;
     if (hasBars) this.fitScales(from, to);
-    const axisWidth = this.measureAxis();
-    if (Math.abs(axisWidth - this.axisWidth) > 1) {
-      this.axisWidth = axisWidth;
-      this.layout();
-      this.applyRequestedView();
+    // While a view motion runs the scale moves every frame; re-measuring the axis then would resize
+    // it frame to frame and the price scale would shake. The width settles once the motion ends.
+    if (!this.motion) {
+      const axisWidth = this.measureAxis();
+      if (Math.abs(axisWidth - this.axisWidth) > 1) {
+        this.axisWidth = axisWidth;
+        this.layout();
+        this.applyRequestedView();
+      }
     }
     this.settleRequestedView();
 
@@ -4533,44 +4537,59 @@ export class MeridianChart {
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
   }
 
-  // The crosshair's price badge: TradingView's rounded tag in the theme's own raised surface, with
-  // the price scale's "+" button at its left end — clicking it opens the price's menu (alert,
-  // orders, a drawn line).
+  // The crosshair's price badge, TradingView's way: the price in a rounded tag on the scale, and
+  // the "+" button in its own rounded square floating a little off the scale at the plot's right
+  // edge. Pressing the button opens the price's menu (alert, orders, a drawn line).
   private priceTag(pane: Pane, y: number): void {
     const ctx = this.context;
     const text = this.axisText(pane, pane.scale.yToPrice(y));
     const height = this.tagHeight() + 1;
-    const left = this.plotWidth + 3;
-    const width = this.width - this.plotWidth - 6;
-    ctx.font = this.scaleFont();
     // The badge takes the theme's raised surface with a soft border, so it reads like TradingView's
     // tag in every theme — pale on dark, deep on light.
     const fill = this.theme.ui.surfaceRaised;
+    const ink = readableTextOn(fill, this.theme);
+    // Both shapes stay inside the pane even at its very edges.
+    const by = Math.max(pane.top + 13, Math.min(y, pane.top + pane.height - 13));
+    ctx.font = this.scaleFont();
+    // The price tag sits on the scale, like the axis' own tags.
+    const tagLeft = this.plotWidth + 3;
+    const tagWidth = this.width - this.plotWidth - 6;
     ctx.fillStyle = fill;
-    this.fillTag(left, y - height / 2, width, height);
+    this.fillTag(tagLeft, by - height / 2, tagWidth, height);
     if (typeof ctx.roundRect === 'function') {
       ctx.beginPath();
-      ctx.roundRect(left, y - height / 2, width, height, 4);
+      ctx.roundRect(tagLeft, by - height / 2, tagWidth, height, 4);
       ctx.strokeStyle = this.theme.ui.border;
       ctx.lineWidth = 1;
       ctx.stroke();
     }
-    const ink = readableTextOn(fill, this.theme);
-    // The "+" button: a ring with a plus, in the badge's ink.
-    const cx = this.plotWidth + 17;
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, tagLeft + tagWidth / 2, by);
+    // The "+" button: its own rounded square, a little away from the scale over the plot.
+    const size = 24;
+    const squareLeft = this.plotWidth - 8 - size;
+    ctx.fillStyle = fill;
+    this.fillTag(squareLeft, by - size / 2, size, size);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.beginPath();
+      ctx.roundRect(squareLeft, by - size / 2, size, size, 6);
+      ctx.strokeStyle = this.theme.ui.border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    // The plus glyph: a ring with a cross, in the badge's ink.
+    const cx = squareLeft + size / 2;
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(cx, y, 6.5, 0, Math.PI * 2);
-    ctx.moveTo(cx - 3.5, y);
-    ctx.lineTo(cx + 3.5, y);
-    ctx.moveTo(cx, y - 3.5);
-    ctx.lineTo(cx, y + 3.5);
+    ctx.arc(cx, by, 6.5, 0, Math.PI * 2);
+    ctx.moveTo(cx - 3.5, by);
+    ctx.lineTo(cx + 3.5, by);
+    ctx.moveTo(cx, by - 3.5);
+    ctx.lineTo(cx, by + 3.5);
     ctx.stroke();
-    ctx.fillStyle = ink;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, this.plotWidth + 28, y);
   }
 
   private timeTag(x: number, time: number): void {
@@ -4656,12 +4675,14 @@ export class MeridianChart {
     this.timeTag(x, this.timeScale.timeAt(this.timeScale.slotAt(x)));
   }
 
-  // The "+" badge on the price scale at the crosshair's price: its round button opens the price's
-  // menu. Null when no crosshair shows or a tool is armed.
+  // The "+" button at the crosshair's price: the centre of the rounded square `priceTag` draws a
+  // little off the scale. Null when no crosshair shows or a tool is armed.
   private scaleButtonAt(hover: Pt | null): { x: number; y: number } | null {
     if (!hover || hover.y >= this.height - TIME_AXIS_HEIGHT) return null;
     if (this.tool || this.drag) return null;
-    return { x: this.plotWidth + 17, y: this.crosshairY(hover) };
+    const pane = this.paneAt(hover.y) ?? this.panes[0];
+    const y = Math.max(pane.top + 13, Math.min(this.crosshairY(hover), pane.top + pane.height - 13));
+    return { x: this.plotWidth - 20, y };
   }
 
   // The price scale's "+" menu: TradingView's five actions at the crosshair's price. The host

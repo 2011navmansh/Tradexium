@@ -1,7 +1,7 @@
 // Interaction checks for the price scale's "+" badge and the wheel zoom, driven through a jsdom
-// document: the badge paints white with a ring-plus, pressing it opens the five-action menu,
-// "Draw horizontal line" commits a real drawing, and the wheel over the scale eases the range
-// over frames instead of jumping it in one notch.
+// document: the badge paints in the theme surface with a ring-plus, pressing it opens the
+// five-action menu, "Draw horizontal line" commits a real drawing, and the wheel over the scale
+// eases the range over frames instead of jumping it in one notch.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
@@ -126,6 +126,8 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     assert.ok(ops.some((entry) => entry.op === 'strokeStyle' && entry.value === meridianDark.ui.border), 'the badge carries a soft border');
     assert.ok(ops.some((entry) => entry.op === 'arc' && entry.args?.[2] === 6.5), 'the badge carries the ring-plus');
     assert.ok(ops.some((entry) => entry.op === 'fillText'), 'the badge shows the price');
+    assert.ok(ops.some((entry) => entry.op === 'roundRect' && entry.args?.[0] === chart_.plotWidth + 3), 'the price tag sits on the scale');
+    assert.ok(ops.some((entry) => entry.op === 'roundRect' && entry.args?.[0] === chart_.plotWidth - 32), 'the + button is its own square a little off the scale');
 
     // Pressing the ring-plus opens the five-action menu.
     const button = chart_.scaleButtonAt(chart_.hover);
@@ -157,7 +159,7 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: -100, deltaMode: 0 }));
     assert.equal(chart_.motion, 'scale-zoom', 'the zoom eases over frames');
     assert.ok(chart_.scaleZoomPending !== 0, 'the notch waits to be eased in');
-    await wait(500);
+    await wait(900);
     const spanAfter = scale.max - scale.min;
     assert.ok(spanAfter < spanBefore, 'wheeling up narrows the price range');
     assert.ok(Math.abs(spanAfter / spanBefore - 1 / 1.15) < 0.05, 'one eased notch totals ≈ 1.15×');
