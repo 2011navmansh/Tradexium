@@ -2696,6 +2696,9 @@ export class MeridianChart {
     this.hovered = null;
     if (p.y >= this.height - TIME_AXIS_HEIGHT) { this.canvas.style.cursor = 'ew-resize'; return; }
     if (p.x >= this.plotWidth) { this.canvas.style.cursor = 'ns-resize'; return; }
+    // TradingView's hand over the price scale's "+" button, which floats a little off the scale.
+    const button = this.scaleButtonAt(this.hover);
+    if (button && Math.hypot(p.x - button.x, p.y - button.y) <= 14) { this.canvas.style.cursor = 'pointer'; return; }
     if (this.panes.some((pane, index) => index > 0 && Math.abs(p.y - pane.top) <= 3)) { this.canvas.style.cursor = 'row-resize'; return; }
     const target = this.cursorMode === 'eraser' || this.paneAt(p.y) !== this.panes[0] ? null : this.hoverTarget(p);
     this.hovered = target;

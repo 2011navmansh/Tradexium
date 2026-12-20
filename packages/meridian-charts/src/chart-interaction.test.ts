@@ -129,9 +129,14 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     assert.ok(ops.some((entry) => entry.op === 'roundRect' && entry.args?.[0] === chart_.plotWidth + 3), 'the price tag sits on the scale');
     assert.ok(ops.some((entry) => entry.op === 'roundRect' && entry.args?.[0] === chart_.plotWidth - 32), 'the + button is its own square a little off the scale');
 
-    // Pressing the ring-plus opens the five-action menu.
+    // The hand cursor appears over the "+" button, as in TradingView.
+    assert.equal(canvas.style.cursor, 'crosshair', 'the plain plot shows the crosshair cursor');
     const button = chart_.scaleButtonAt(chart_.hover);
     assert.ok(button, 'the scale button sits at the crosshair');
+    canvas.dispatchEvent(fire('pointermove', button!.x, button!.y));
+    assert.equal(canvas.style.cursor, 'pointer', 'the cursor becomes a hand over the + button');
+
+    // Pressing the ring-plus opens the five-action menu.
     canvas.dispatchEvent(fire('pointerdown', button!.x, button!.y));
     const menu = window.document.querySelector('.mc-menu-popup');
     assert.ok(menu, 'pressing the plus opens the menu');
