@@ -188,6 +188,9 @@ export interface MeridianHover {
   // Price under the pointer, only while it is on the main price pane.
   price: number | null;
   ohlc: Bar | null;
+  // How far the bar's close moved from the bar before it, in price and in percent.
+  change: number | null;
+  changePercent: number | null;
   readout: { groups: { name: string; rows: ReadoutRow[] }[] } | null;
 }
 
@@ -481,6 +484,10 @@ export class MeridianChart {
   private priceLines: MeridianPriceLine[] = [];
   // The horizontal line the crosshair's "+" button leaves behind at the pointer's level.
   private crosshairLinePrice: number | null = null;
+  // MT5-like cursor mode: the crosshair stays where the finger or mouse leaves it, moved by a
+  // drag, so a price level can be read or matched without holding the pointer down.
+  private isCrosshairMode = false;
+  private crosshairPoint: Pt | null = null;
   // The live ask and bid quotes the host feeds for the price lines; null until it sends one.
   private askPrice: number | null = null;
   private bidPrice: number | null = null;
@@ -877,6 +884,18 @@ export class MeridianChart {
   // Shows another chart's crosshair while the pointer is elsewhere, so linked charts follow each
   // other: a vertical line on this chart's bar holding `time`, and a horizontal one at `price`
   // when it is set. Null clears it.
+  // Arms or disarms the MT5-like cursor: a crosshair that stays where it is left and moves with
+  // a drag, like a text caret over a price level.
+  setCrosshairMode(isOn: boolean): void {
+    this.isCrosshairMode = isOn;
+    if (isOn && !this.crosshairPoint) {
+      const pane = this.panes[0];
+      this.crosshairPoint = { x: Math.round(this.plotWidth * 0.55), y: Math.round(pane.top + pane.height / 2) };
+    }
+    if (!isOn) this.crosshairPoint = null;
+    this.invalidate();
+  }
+
   setExternalCrosshair(point: MeridianCrosshair | null): void {
     const current = this.externalCrosshair;
     if (point?.time === current?.time && point?.price === current?.price) return;
@@ -1889,9 +1908,12 @@ export class MeridianChart {
     const point = this.hover;
     const isOnPricePane = point && point.x >= 0 && point.x < this.plotWidth && this.barList.length && this.paneAt(point.y) === this.panes[0];
     const price = isOnPricePane ? this.panes[0].scale.yToPrice(this.crosshairY(point)) : null;
+    const prev = index !== null && index > 0 ? this.barList[index - 1] : null;
+    const change = bar && prev ? bar.close - prev.close : null;
+    const changePercent = change !== null && prev && prev.close ? (change / prev.close) * 100 : null;
     const hover: MeridianHover = bar
-      ? { time: this.timeScale.timeAt(slot!), price, ohlc: bar, readout: { groups: this.studies.filter((study) => study.isVisible).map((study) => ({ name: studyCaption(study.definition, study.inputs), rows: this.studyValues(study, index!).map((value) => ({ label: value.title, value: value.text, color: value.color })) })) } }
-      : { time: null, price, ohlc: null, readout: null };
+      ? { time: this.timeScale.timeAt(slot!), price, ohlc: bar, change, changePercent, readout: { groups: this.studies.filter((study) => study.isVisible).map((study) => ({ name: studyCaption(study.definition, study.inputs), rows: this.studyValues(study, index!).map((value) => ({ label: value.title, value: value.text, color: value.color })) })) } }
+      : { time: null, price, ohlc: null, change, changePercent, readout: null };
     for (const listener of this.listeners.hover) listener(hover);
   }
 
@@ -1950,6 +1972,14 @@ export class MeridianChart {
     this.main.focus({ preventScroll: true });
     if (event.button !== 0) return;
     const p = this.point(event);
+    // In cursor mode a press simply moves the staying crosshair to the pointer.
+    if (this.isCrosshairMode) {
+      this.crosshairPoint = p;
+      this.hover = p;
+      this.emitHover();
+      this.invalidate();
+      return;
+    }
     // A press on the crosshair's "+" button drops a horizontal line at the pointer's level.
     const button = this.crosshairButtonAt(this.hover ?? p);
     if (button && !this.tool && Math.hypot(p.x - button.x, p.y - button.y) <= 13) {
@@ -2033,6 +2063,7 @@ export class MeridianChart {
     this.isCtrlDown = event.ctrlKey || event.metaKey;
     this.isShiftDown = event.shiftKey;
     this.hover = p;
+    if (this.isCrosshairMode) this.crosshairPoint = p;
     const drag = this.drag;
     const hovered = this.hovered;
     this.pointerTime = event.timeStamp;
@@ -2095,6 +2126,15 @@ export class MeridianChart {
       return true;
     }
     if (this.touches.size > 2) return true;
+    // In cursor mode a single finger places and drags the staying crosshair instead of panning.
+    if (this.isCrosshairMode) {
+      this.crosshairPoint = p;
+      this.hover = p;
+      this.emitHover();
+      this.invalidate();
+      this.canvas.setPointerCapture(event.pointerId);
+      return true;
+    }
     // With a drawing tool armed a still finger is placing an anchor, not asking for the crosshair.
     if (this.tool || this.draft || this.replay?.isSelecting) return false;
     this.pressStart = p;
@@ -2118,6 +2158,13 @@ export class MeridianChart {
       this.timeScale.pan(midX - this.pinch.midX);
       this.timeScale.zoom(distance / this.pinch.distance, Math.max(1, Math.min(midX, this.plotWidth - 2)));
       this.pinch = { distance, midX };
+      this.invalidate();
+      return true;
+    }
+    if (this.isCrosshairMode) {
+      this.crosshairPoint = p;
+      this.hover = p;
+      this.emitHover();
       this.invalidate();
       return true;
     }
@@ -2488,8 +2535,15 @@ export class MeridianChart {
     }
     if (deltaY) {
       const p = this.point(event);
-      const isAtPointer = event.ctrlKey || event.metaKey;
-      this.easeZoom(Math.max(-1, Math.min(1, -deltaY)), isAtPointer ? Math.max(1, Math.min(p.x, this.plotWidth - 2)) : this.plotWidth);
+      if (p.x >= this.plotWidth) {
+        // The wheel over the price scale zooms the price scale, as holding the scale and moving
+        // up and down does: up narrows the range, down widens it.
+        const pane = this.paneAt(p.y) ?? this.panes[0];
+        pane.scale.stretch(Math.max(0.5, Math.min(2, 1 + deltaY * 0.15)));
+      } else {
+        const isAtPointer = event.ctrlKey || event.metaKey;
+        this.easeZoom(Math.max(-1, Math.min(1, -deltaY)), isAtPointer ? Math.max(1, Math.min(p.x, this.plotWidth - 2)) : this.plotWidth);
+      }
     }
     if (deltaX) {
       if (this.motion !== 'zoom') this.stopMotion();
@@ -3476,6 +3530,7 @@ export class MeridianChart {
     this.context = ctx;
     try {
       this.paintCrosshair();
+    this.paintCrosshairMode();
     } finally {
       this.context = chart;
     }
@@ -4470,39 +4525,42 @@ export class MeridianChart {
 
   private paintCrosshair(): void {
     const hover = this.hover;
-    const isHoverOnPlot = hover && hover.x < this.plotWidth && hover.y < this.height - TIME_AXIS_HEIGHT;
-    if (!isHoverOnPlot && this.externalCrosshair && this.barList.length && !this.drag) {
+    const isOnChart = hover !== null && hover.y < this.height - TIME_AXIS_HEIGHT;
+    if (!isOnChart && this.externalCrosshair && this.barList.length && !this.drag) {
       this.paintExternalCrosshair(this.externalCrosshair);
       return;
     }
-    if (!hover || !isHoverOnPlot || this.drag?.kind === 'pan' || !this.barList.length) return;
+    if (!hover || !isOnChart || this.drag?.kind === 'pan' || !this.barList.length) return;
     const ctx = this.context;
-    const index = this.timeScale.slotAt(hover.x);
+    // The pointer may rest on the price scale itself; the lines still read from the plot beside it.
+    const index = this.timeScale.slotAt(Math.min(hover.x, this.plotWidth - 1));
     const x = this.crisp(this.timeScale.indexToX(index));
     const pane = this.paneAt(hover.y);
     const timeAxisTop = this.height - TIME_AXIS_HEIGHT;
     const isDot = this.cursorMode === 'dot' && !this.tool;
     const isArrow = this.cursorMode === 'arrow-cursor' && !this.tool;
     const crosshair = this.colors().crosshair;
-    if (isDot) {
-      ctx.fillStyle = crosshair;
-      ctx.beginPath();
-      ctx.arc(hover.x, hover.y, 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (!isArrow) {
-      ctx.strokeStyle = crosshair;
-      ctx.lineWidth = this.chartSettings.crosshairWidth;
-      ctx.setLineDash(this.chartSettings.crosshairStyle === 'dashed' ? [4, 4] : dashOf(this.chartSettings.crosshairStyle));
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, timeAxisTop);
-      if (pane) {
-        const y = this.crisp(this.crosshairY(hover));
-        ctx.moveTo(0, y);
-        ctx.lineTo(this.plotWidth, y);
+    if (hover.x < this.plotWidth) {
+      if (isDot) {
+        ctx.fillStyle = crosshair;
+        ctx.beginPath();
+        ctx.arc(hover.x, hover.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (!isArrow) {
+        ctx.strokeStyle = crosshair;
+        ctx.lineWidth = this.chartSettings.crosshairWidth;
+        ctx.setLineDash(this.chartSettings.crosshairStyle === 'dashed' ? [4, 4] : dashOf(this.chartSettings.crosshairStyle));
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, timeAxisTop);
+        if (pane) {
+          const y = this.crisp(this.crosshairY(hover));
+          ctx.moveTo(0, y);
+          ctx.lineTo(this.plotWidth, y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
       }
-      ctx.stroke();
-      ctx.setLineDash([]);
     }
     if (pane && this.chartSettings.isPriceCrosshairLabelShown) this.priceTag(pane, this.crosshairY(hover));
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
@@ -4525,13 +4583,39 @@ export class MeridianChart {
     }
   }
 
+  // The staying crosshair of cursor mode: both lines at the placed point, with their tags.
+  private paintCrosshairMode(): void {
+    const point = this.crosshairPoint;
+    if (!this.isCrosshairMode || !point) return;
+    const ctx = this.context;
+    const pane = this.panes[0];
+    const x = this.crisp(Math.max(0, Math.min(point.x, this.plotWidth - 1)));
+    const y = this.crisp(Math.max(pane.top, Math.min(point.y, pane.top + pane.height - 1)));
+    const crosshair = this.colors().crosshair;
+    ctx.strokeStyle = crosshair;
+    ctx.lineWidth = this.chartSettings.crosshairWidth;
+    ctx.setLineDash(this.chartSettings.crosshairStyle === 'dashed' ? [4, 4] : dashOf(this.chartSettings.crosshairStyle));
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, this.height - TIME_AXIS_HEIGHT);
+    ctx.moveTo(0, y);
+    ctx.lineTo(this.plotWidth, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    this.priceTag(pane, y);
+    this.timeTag(x, this.timeScale.timeAt(this.timeScale.slotAt(x)));
+  }
+
   // The "+" button that sits beside the crosshair; pressing it leaves a horizontal line where it
   // lands. Null when no crosshair shows.
   private crosshairButtonAt(hover: Pt | null): { x: number; y: number } | null {
-    if (!hover || hover.x >= this.plotWidth || hover.y >= this.height - TIME_AXIS_HEIGHT) return null;
+    if (!hover || hover.y >= this.height - TIME_AXIS_HEIGHT) return null;
     if (this.tool || this.drag) return null;
-    const x = this.timeScale.indexToX(this.timeScale.slotAt(hover.x));
-    return { x: Math.max(14, Math.min(x + 18, this.plotWidth - 14)), y: hover.y };
+    // TradingView reveals the "+" only once the pointer nears the price scale; it sits beside it.
+    if (hover.x < this.plotWidth - 72) return null;
+    const top = this.panes[0].top;
+    const bottom = this.height - TIME_AXIS_HEIGHT;
+    return { x: this.plotWidth - 16, y: Math.max(top + 12, Math.min(hover.y, bottom - 12)) };
   }
 
   // The horizontal line the crosshair's "+" button leaves behind, dotted like the current-price
