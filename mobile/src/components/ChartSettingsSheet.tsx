@@ -1,4 +1,4 @@
-import { applySettingsFields, settingsFields, type ChartSettings, type Field, type FieldValues, type MeridianTheme } from '@meridian/charts';
+import { applySettingsFields, defaultSettings, settingsFields, type Field, type FieldValues, type MeridianTheme } from '@meridian/charts';
 import { useState } from 'react';
 import type { MeridianChart } from '@meridian/charts';
 import { useStore } from '../../../src/lib/store';
