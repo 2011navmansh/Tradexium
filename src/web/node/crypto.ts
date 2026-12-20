@@ -1,4 +1,4 @@
-import { gcm } from '@noble/ciphers/aes.js';
+import { cbc, gcm } from '@noble/ciphers/aes.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { hmac } from '@noble/hashes/hmac.js';
 import { sha256 } from '@noble/hashes/sha2.js';
@@ -117,16 +117,40 @@ class AesGcm {
   }
 }
 
+// AES-256-CBC with PKCS#7 padding, as Node's createCipheriv('aes-256-cbc') fills a zero IV: the
+// MT5 web transport encrypts every command with it from the handshake key.
+class AesCbc {
+  private readonly parts: Uint8Array[] = [];
+
+  constructor(private readonly key: Uint8Array, private readonly iv: Uint8Array, private readonly isEncrypting: boolean) {
+    if (key.length !== 32) throw new RangeError('aes-256-cbc needs a 32-byte key');
+    if (iv.length !== 16) throw new RangeError('aes-256-cbc needs a 16-byte IV');
+  }
+
+  update(data: Uint8Array): Buffer {
+    this.parts.push(data);
+    return Buffer.alloc(0);
+  }
+
+  final(): Buffer {
+    const input = Buffer.concat(this.parts);
+    const cipher = cbc(this.key, this.iv);
+    return Buffer.from(this.isEncrypting ? cipher.encrypt(input) : cipher.decrypt(input));
+  }
+}
+
 function requireAesGcm(algorithm: string): void {
   if (algorithm !== 'aes-256-gcm') throw new Error(`${algorithm} is not available in the browser.`);
 }
 
-export function createCipheriv(algorithm: string, key: Uint8Array, nonce: Uint8Array): AesGcm {
+export function createCipheriv(algorithm: string, key: Uint8Array, nonce: Uint8Array): AesGcm | AesCbc {
+  if (algorithm === 'aes-256-cbc') return new AesCbc(key, nonce, true);
   requireAesGcm(algorithm);
   return new AesGcm(key, nonce, true);
 }
 
-export function createDecipheriv(algorithm: string, key: Uint8Array, nonce: Uint8Array): AesGcm {
+export function createDecipheriv(algorithm: string, key: Uint8Array, nonce: Uint8Array): AesGcm | AesCbc {
+  if (algorithm === 'aes-256-cbc') return new AesCbc(key, nonce, false);
   requireAesGcm(algorithm);
   return new AesGcm(key, nonce, false);
 }

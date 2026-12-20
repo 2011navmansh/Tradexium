@@ -81,6 +81,30 @@ test('raw inflate stops at the output limit and refuses a cut stream', () => {
   assert.throws(() => shimZlib.inflateRawSync(whole.subarray(0, whole.length - 4)));
 });
 
+test('AES-256-CBC with a zero IV matches Node both ways, as the MT5 web transport uses it', () => {
+  const zero = Buffer.alloc(16);
+  const data = Buffer.from('mt5 command payload '.repeat(7));
+  const seal = (crypto: typeof node | typeof shim) => { const cipher = crypto.createCipheriv('aes-256-cbc', key, zero); return Buffer.concat([cipher.update(data), cipher.final()]); };
+  const open = (crypto: typeof node | typeof shim, sealed: Buffer) => { const decipher = crypto.createDecipheriv('aes-256-cbc', key, zero); return Buffer.concat([decipher.update(sealed), decipher.final()]); };
+  const sealed = seal(shim);
+  assert.deepEqual(sealed, seal(node as never));
+  assert.equal(sealed.length % 16, 0);
+  assert.deepEqual(open(shim, sealed), data);
+  assert.deepEqual(open(shim, seal(node as never)), data);
+  assert.throws(() => shim.createCipheriv('aes-128-cbc', Buffer.alloc(16), zero), /not available/);
+});
+
+test('unzip reads gzip and zlib streams that Node wrote, and stops at the output limit', () => {
+  const json = Buffer.from(JSON.stringify({ symbols: Array.from({ length: 500 }, (_, index) => ({ index, name: `SYM${index}` })) }));
+  for (const packed of [zlib.gzipSync(json), zlib.deflateSync(json)]) {
+    assert.deepEqual(shimZlib.unzipSync(packed), json);
+  }
+  assert.deepEqual(shimZlib.unzipSync(zlib.gzipSync(json), { maxOutputLength: json.length }), json);
+  assert.throws(() => shimZlib.unzipSync(zlib.gzipSync(Buffer.alloc(1024 * 1024)), { maxOutputLength: 4096 }), RangeError);
+  const cut = zlib.gzipSync(json);
+  assert.throws(() => shimZlib.unzipSync(cut.subarray(0, cut.length - 20)));
+});
+
 test('a large bomb stops long before it is inflated whole', () => {
   const bomb = zlib.deflateRawSync(Buffer.alloc(256 * 1024 * 1024), { level: 9 });
   const started = performance.now();

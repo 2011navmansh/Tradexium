@@ -52,6 +52,9 @@ export default defineConfig(({ mode }) => {
       alias: [
         { find: /^@meridian\/charts$/, replacement: at('./packages/meridian-charts/src/index.ts') },
         { find: /^@meridian\/charts\/(.*)$/, replacement: at('./packages/meridian-charts/src/') + '$1' },
+        // The MT5 web transport opens sockets through the `ws` package; a phone page has only the
+        // browser's WebSocket, which this stand-in presents in the same shape.
+        { find: /^ws$/, replacement: at('./src/web/ws.ts') },
         ...nodeShims,
       ],
     },
