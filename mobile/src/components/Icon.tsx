@@ -53,6 +53,7 @@ const paths = {
   lock: 'M3.5 7h9v7h-9zM5.5 7V5a2.5 2.5 0 0 1 5 0v2',
   hide: 'M1.5 8s2.5-4.5 6.5-4.5S14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8zM2.5 2.5l11 11',
   pin: 'M6 2h4l-.6 4.2 2.6 2.3H4l2.6-2.3zM8 8.5V14',
+  trade: 'M4.5 13.5V4.5M4.5 4.5L2 7M4.5 4.5L7 7M11.5 2.5v9M11.5 11.5L9 9M11.5 11.5L14 9',
 } as const;
 
 export type IconName = keyof typeof paths;

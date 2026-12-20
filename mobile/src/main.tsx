@@ -12,8 +12,10 @@ import { App } from './components/App';
 import { feed } from './feed';
 import { isNativeApp } from './native';
 import { startTheming } from './theme';
+import { startTrading } from './trading';
 
 startTheming();
+startTrading();
 startBackKey();
 startCalendar();
 startIndicatorFavorites((message) => console.warn(message));

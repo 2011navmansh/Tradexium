@@ -5,6 +5,7 @@ import { feedTimeframes, priceStyles } from '../chart-options';
 import { Icon, type IconName } from './Icon';
 
 export const dockTools = [
+  { key: 'trade', label: 'Trade', icon: 'trade' },
   { key: 'indicators', label: 'Indicators', icon: 'fx' },
   { key: 'draw', label: 'Draw', icon: 'pencil' },
   { key: 'alerts', label: 'Alerts', icon: 'bell' },
