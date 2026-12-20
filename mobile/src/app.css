@@ -91,7 +91,7 @@ li { list-style: none; }
 .frame-row { display: flex; align-items: center; gap: 2px; height: 48px; padding: 0 2px; }
 .frame-more { width: 30px; height: 34px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: calc(10px * var(--rs)); color: var(--label2); }
 .frame-more:active { background: var(--card-hi); }
-.dock { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 2px 0 8px; }
+.dock { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 2px 0 8px; }
 .dock-button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0 2px; color: var(--label2); transition: color 0.2s; }
 .dock-glyph { position: relative; width: 54px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 15px; color: var(--label); transition: background-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.2s; }
 .dock-button:active .dock-glyph { background: var(--card-hi); transform: scale(0.94); }
@@ -445,3 +445,62 @@ li { list-style: none; }
 .welcome .welcome-start { margin-top: auto; width: 100%; height: 52px; font-size: 17px; }
 .welcome-sign-in { align-self: center; margin-top: 10px; padding: 10px 16px; font-size: 15px; }
 .account-row { margin-bottom: 12px; }
+
+/* The account's own trading desk: the summary grid, the bid/ask and volume strip of the quick
+   trade, and the lists under them. */
+.account-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+.account-stats small { display: block; font-size: 11.5px; color: var(--label2); }
+.account-stats b { display: block; margin-top: 1px; font-size: 14.5px; font-weight: 600; }
+.quote-pair { display: flex; align-items: flex-end; gap: 12px; }
+.quote-pair > div { display: grid; gap: 2px; }
+.quote-pair small { font-size: 11.5px; color: var(--label2); }
+.quote-pair b { font-size: 16px; font-weight: 600; }
+.volume-pick { margin-left: auto; text-align: right; }
+.volume-stepper { display: inline-flex; align-items: center; gap: 2px; border-radius: calc(12px * var(--rs)); background: var(--card-hi); }
+.volume-stepper button { width: 38px; height: 40px; font-size: 18px; color: var(--label); }
+.volume-stepper button:active { color: var(--accent-ink); }
+.volume-stepper b { min-width: 52px; text-align: center; font-size: 14px; font-weight: 600; }
+.trade-lists { display: grid; gap: 10px; margin-top: 12px; }
+.trade-lists .chips { margin-top: 0; }
+
+/* The signed-in account's chip on the chart's top bar. */
+.account-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: calc(16px * var(--rs)); background: var(--card); color: var(--label); font-size: 12.5px; font-weight: 600; flex: none; }
+.account-chip:active { background: var(--card-hi); }
+
+/* One labelled row in the chart settings and theme editor, and the colour well beside it. */
+.field-row { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 14px; font-size: 14.5px; }
+.field-row + .field-row, .field-row + .switch-row { box-shadow: inset 0 1px 0 var(--sep); }
+.color-well { width: 44px; height: 34px; padding: 2px; border: 0; border-radius: calc(10px * var(--rs)); background: var(--card-hi); flex: none; }
+.color-well::-webkit-color-swatch-wrapper { padding: 2px; }
+.color-well::-webkit-color-swatch { border: 0; border-radius: calc(7px * var(--rs)); }
+.color-well::-moz-color-swatch { border: 0; border-radius: calc(7px * var(--rs)); }
+.chips.is-inline { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+.settings-fields { display: grid; }
+.settings-fields > .segs { margin: 10px 12px 6px; }
+.settings-hint { margin: 0 0 10px 4px; font-size: 13px; line-height: 1.4; color: var(--label2); }
+.note-field.is-area { height: auto; min-height: 84px; padding: 10px 14px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.45; resize: vertical; }
+
+/* The little palette strip the theme list and the theme editor show. */
+.theme-preview { display: inline-flex; align-items: flex-end; gap: 3px; width: 44px; height: 32px; padding: 4px; border-radius: calc(9px * var(--rs)); flex: none; box-shadow: inset 0 0 0 1px var(--sep); }
+.theme-preview i { display: block; width: 7px; border-radius: 2px; }
+.theme-preview i:nth-child(1) { height: 55%; }
+.theme-preview i:nth-child(2) { height: 85%; }
+.theme-preview i:nth-child(3) { height: 40%; }
+.theme-preview i:nth-child(n+4) { height: 70%; }
+.theme-preview.is-wide { width: 100%; height: 56px; align-items: center; }
+.theme-preview.is-wide i { width: 12px; }
+
+/* The accent dot inside the appearance chips. */
+.accent-dot { width: 10px; height: 10px; margin-right: 2px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18); }
+
+/* The accent choices as attributes on the root; the tokens themselves live in the design
+   system's stylesheet, and the soft mix follows the skin's brightness as on the desktop. */
+.a5 { --accent-soft-mix: 18%; }
+[data-theme="light"] .a5, .a5[data-theme="light"], [data-theme="paper"] .a5, .a5[data-theme="paper"] { --accent-soft-mix: 13%; }
+[data-accent="indigo"] .a5, .a5[data-accent="indigo"] { --accent: var(--accent-indigo); --accent-ink: var(--accent-indigo-ink); --accent-soft: color-mix(in srgb, var(--accent-indigo-ink) var(--accent-soft-mix), transparent); }
+[data-accent="purple"] .a5, .a5[data-accent="purple"] { --accent: var(--accent-purple); --accent-ink: var(--accent-purple-ink); --accent-soft: color-mix(in srgb, var(--accent-purple-ink) var(--accent-soft-mix), transparent); }
+[data-accent="pink"] .a5, .a5[data-accent="pink"] { --accent: var(--accent-pink); --accent-ink: var(--accent-pink-ink); --accent-soft: color-mix(in srgb, var(--accent-pink-ink) var(--accent-soft-mix), transparent); }
+[data-accent="orange"] .a5, .a5[data-accent="orange"] { --accent: var(--accent-orange); --accent-ink: var(--accent-orange-ink); --accent-soft: color-mix(in srgb, var(--accent-orange-ink) var(--accent-soft-mix), transparent); }
+[data-accent="green"] .a5, .a5[data-accent="green"] { --accent: var(--accent-green); --accent-ink: var(--accent-green-ink); --accent-soft: color-mix(in srgb, var(--accent-green-ink) var(--accent-soft-mix), transparent); }
+[data-accent="teal"] .a5, .a5[data-accent="teal"] { --accent: var(--accent-teal); --accent-ink: var(--accent-teal-ink); --accent-soft: color-mix(in srgb, var(--accent-teal-ink) var(--accent-soft-mix), transparent); }
+[data-accent="graphite"] .a5, .a5[data-accent="graphite"] { --accent: var(--accent-graphite); --accent-ink: var(--accent-graphite-ink); --accent-soft: color-mix(in srgb, var(--accent-graphite-ink) var(--accent-soft-mix), transparent); }
