@@ -1,0 +1,158 @@
+[
+    {
+        "merged": "io.tradescribe.charts.app-debug-3:/drawable-xxxhdpi_splash_logo.png.flat",
+        "source": "io.tradescribe.charts.app-main-5:/drawable-xxxhdpi/splash_logo.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xxhdpi_ic_launcher_foreground.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xxhdpi\\ic_launcher_foreground.png"
+    },
+    {
+        "merged": "io.tradescribe.charts.app-debug-3:/drawable-xxhdpi_splash_logo.png.flat",
+        "source": "io.tradescribe.charts.app-main-5:/drawable-xxhdpi/splash_logo.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xxxhdpi_ic_launcher_foreground.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xxxhdpi\\ic_launcher_foreground.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-port-xhdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-port-xhdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-land-mdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-land-mdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xxhdpi\\ic_launcher_round.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-land-xhdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-land-xhdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xxxhdpi\\ic_launcher.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-mdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-mdpi\\ic_launcher.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-v24_ic_launcher_foreground.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-v24\\ic_launcher_foreground.xml"
+    },
+    {
+        "merged": "io.tradescribe.charts.app-debug-3:/drawable-hdpi_splash_logo.png.flat",
+        "source": "io.tradescribe.charts.app-main-5:/drawable-hdpi/splash_logo.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xhdpi\\ic_launcher_round.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\xml_file_paths.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\xml\\file_paths.xml"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-anydpi-v26_ic_launcher.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-anydpi-v26\\ic_launcher.xml"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-hdpi\\ic_launcher_round.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-port-hdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-port-hdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-port-xxhdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-port-xxhdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xxhdpi\\ic_launcher.png"
+    },
+    {
+        "merged": "io.tradescribe.charts.app-debug-3:/drawable_splash_screen.xml.flat",
+        "source": "io.tradescribe.charts.app-main-5:/drawable/splash_screen.xml"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xhdpi\\ic_launcher.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-land-xxxhdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-land-xxxhdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-mdpi\\ic_launcher_round.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xxxhdpi\\ic_launcher_round.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-hdpi_ic_launcher.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-hdpi\\ic_launcher.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-land-hdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-land-hdpi\\splash.png"
+    },
+    {
+        "merged": "io.tradescribe.charts.app-debug-3:/drawable-mdpi_splash_logo.png.flat",
+        "source": "io.tradescribe.charts.app-main-5:/drawable-mdpi/splash_logo.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\layout_activity_main.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\layout\\activity_main.xml"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-mdpi_ic_launcher_foreground.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-mdpi\\ic_launcher_foreground.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-anydpi-v26_ic_launcher_round.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-anydpi-v26\\ic_launcher_round.xml"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-port-mdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-port-mdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable_ic_launcher_background.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable\\ic_launcher_background.xml"
+    },
+    {
+        "merged": "io.tradescribe.charts.app-debug-3:/drawable-xhdpi_splash_logo.png.flat",
+        "source": "io.tradescribe.charts.app-main-5:/drawable-xhdpi/splash_logo.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-hdpi_ic_launcher_foreground.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-hdpi\\ic_launcher_foreground.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\xml_config.xml.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\xml\\config.xml"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\mipmap-xhdpi_ic_launcher_foreground.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\mipmap-xhdpi\\ic_launcher_foreground.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-port-xxxhdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-port-xxxhdpi\\splash.png"
+    },
+    {
+        "merged": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-debug-3:\\drawable-land-xxhdpi_splash.png.flat",
+        "source": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-main-5:\\drawable-land-xxhdpi\\splash.png"
+    }
+]

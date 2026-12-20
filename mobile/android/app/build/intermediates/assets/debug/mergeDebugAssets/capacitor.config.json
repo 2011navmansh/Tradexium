@@ -1,0 +1,15 @@
+{
+	"appId": "io.tradescribe.charts",
+	"appName": "Tradexium Charts",
+	"webDir": "../dist-mobile",
+	"backgroundColor": "#0C0C0E",
+	"android": {
+		"backgroundColor": "#0C0C0E"
+	},
+	"plugins": {
+		"SystemBars": {
+			"insetsHandling": "native",
+			"initialViewportFitValueHint": "cover"
+		}
+	}
+}

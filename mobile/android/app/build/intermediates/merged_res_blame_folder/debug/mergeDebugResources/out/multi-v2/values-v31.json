@@ -1,0 +1,60 @@
+{
+    "logs": [
+        {
+            "outputFile": "C:\\Users\\2011\\.gradle\\daemon\\9.8.2\\io.tradescribe.charts.app-mergeDebugResources-1:\\values-v31\\values-v31.xml",
+            "map": [
+                {
+                    "source": "C:\\Users\\2011\\.gradle\\caches\\9.8.2\\transforms\\26a7c44d4810fc0211b76a6031380221\\transformed\\core-splashscreen-1.2.0\\res\\values-v31\\values-v31.xml",
+                    "from": {
+                        "startLines": "2,6,13",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "55,295,713",
+                        "endLines": "5,12,17",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "290,708,937"
+                    }
+                }
+            ]
+        },
+        {
+            "outputFile": "io.tradescribe.charts.app-mergeDebugResources-1:/values-v31/values-v31.xml",
+            "map": [
+                {
+                    "source": "C:\\Projects\\Tradexium\\mobile\\android\\app\\src\\main\\res\\values-v31\\styles.xml",
+                    "from": {
+                        "startLines": "5",
+                        "startColumns": "4",
+                        "startOffsets": "255",
+                        "endLines": "11",
+                        "endColumns": "12",
+                        "endOffsets": "760"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endLines": "8",
+                        "endColumns": "12",
+                        "endOffsets": "560"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\2011\\.gradle\\caches\\9.8.2\\transforms\\26a7c44d4810fc0211b76a6031380221\\transformed\\core-splashscreen-1.2.0\\res\\values-v31\\values-v31.xml",
+                    "from": {
+                        "startLines": "-1,-1,-1",
+                        "startColumns": "-1,-1,-1",
+                        "startOffsets": "-1,-1,-1"
+                    },
+                    "to": {
+                        "startLines": "9,13,20",
+                        "startColumns": "4,4,4",
+                        "startOffsets": "565,805,1223",
+                        "endLines": "12,19,24",
+                        "endColumns": "12,12,12",
+                        "endOffsets": "800,1218,1447"
+                    }
+                }
+            ]
+        }
+    ]
+}

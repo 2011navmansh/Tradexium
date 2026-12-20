@@ -1,0 +1,8 @@
+io.tradescribe.charts.app-pngs-0 C:\Projects\Tradexium\mobile\android\app\build\generated\res\pngs\debug
+io.tradescribe.charts.app-updated_navigation_xml-1 C:\Projects\Tradexium\mobile\android\app\build\generated\updated_navigation_xml\debug
+io.tradescribe.charts.app-packageDebugResources-2 C:\Projects\Tradexium\mobile\android\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
+io.tradescribe.charts.app-packageDebugResources-3 C:\Projects\Tradexium\mobile\android\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
+io.tradescribe.charts.app-debug-4 C:\Projects\Tradexium\mobile\android\app\build\intermediates\merged_res\debug\mergeDebugResources
+io.tradescribe.charts.app-debug-5 C:\Projects\Tradexium\mobile\android\app\src\debug\res
+io.tradescribe.charts.app-main-6 C:\Projects\Tradexium\mobile\android\app\src\main\res
+gradleHome-0 C:\Users\2011\.gradle

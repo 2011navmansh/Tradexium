@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0C0C0E" />
+    <meta name="description" content="Live charts and MetaTrader 5 trading for forex, metals, indices and crypto — on your phone." />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- Only a home-screen web app reads this. On iOS 26 black-translucent blurs the top of the page and
+         leaves the viewport a status bar short; default gives an opaque bar in the theme-color. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Tradexium" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/mark.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Tradexium Charts</title>
+    <script type="module" crossorigin src="./assets/index-BICK9MSP.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CEJ-7OYn.css">
+  </head>
+  <body>
+    <!-- iOS 26 blurs the top of a home-screen app unless a fixed, full-width, opaque box covers the top
+         centre (a sticky header did not count). This strip is that box, in the theme's background. -->
+    <div class="status-bar-fill" aria-hidden="true"></div>
+    <div id="root"></div>
+  </body>
+</html>
