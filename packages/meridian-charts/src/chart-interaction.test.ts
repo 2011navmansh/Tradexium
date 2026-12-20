@@ -1,0 +1,169 @@
+// Interaction checks for the price scale's "+" badge and the wheel zoom, driven through a jsdom
+// document: the badge paints white with a ring-plus, pressing it opens the five-action menu,
+// "Draw horizontal line" commits a real drawing, and the wheel over the scale eases the range
+// over frames instead of jumping it in one notch.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import { MeridianChart } from './chart';
+import { meridianDark } from './themes';
+
+// A recording 2d context: every method call and property set lands in `ops`, so a test can ask
+// what was painted without a real canvas.
+function makeCtx(): ProxyObject {
+  const ops: Op[] = [];
+  const state: Record<string | symbol, unknown> = {};
+  const proxy = new Proxy(state, {
+    get(target, prop) {
+      if (prop === '__ops') return ops;
+      if (prop === 'measureText') return (text: unknown) => ({ width: String(text).length * 7 });
+      if (prop in target) return target[prop];
+      return (...args: unknown[]) => {
+        ops.push({ op: String(prop), args });
+      };
+    },
+    set(target, prop, value) {
+      target[prop] = value;
+      ops.push({ op: String(prop), value });
+      return true;
+    },
+  });
+  return proxy as ProxyObject;
+}
+
+type Op = { op: string; value?: unknown; args?: unknown[] };
+type ProxyObject = Record<string | symbol, unknown> & { __ops: Op[] };
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function setup() {
+  const dom = new JSDOM('<!doctype html><html><body><div id="host"></div></body></html>', { pretendToBeVisual: true });
+  const { window } = dom;
+  const win = window as unknown as Record<string, unknown>;
+  if (!win.ResizeObserver) {
+    win.ResizeObserver = class {
+      constructor(private readonly callback: (entries?: unknown[]) => void) {}
+      observe() { queueMicrotask(() => this.callback([])); }
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  if (!win.IntersectionObserver) {
+    win.IntersectionObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  if (!win.matchMedia) {
+    win.matchMedia = (query: string) => ({ matches: false, media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false });
+  }
+  window.HTMLElement.prototype.getBoundingClientRect = () => ({ x: 0, y: 0, left: 0, top: 0, right: 800, bottom: 500, width: 800, height: 500, toJSON: () => ({}) }) as DOMRect;
+  const contexts = new Map<Element, ProxyObject>();
+  window.HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string) {
+    if (kind !== '2d') return null;
+    let ctx = contexts.get(this);
+    if (!ctx) {
+      ctx = makeCtx();
+      contexts.set(this, ctx);
+    }
+    return ctx as unknown as CanvasRenderingContext2D;
+  } as typeof window.HTMLCanvasElement.prototype.getContext;
+  const elementProto = window.Element.prototype as unknown as Record<string, unknown>;
+  elementProto.setPointerCapture ??= () => {};
+  elementProto.releasePointerCapture ??= () => {};
+  elementProto.hasPointerCapture ??= () => false;
+  return { window, dom };
+}
+
+test('the price scale badge opens its menu, draws a horizontal line, and the wheel eases the scale', async () => {
+  const { window, dom } = setup();
+  const actions: [string, number][] = [];
+  const provider = {
+    getBars: async (_symbol: string, _timeframe: string, range: { limit: number }) =>
+      Array.from({ length: Math.min(range.limit, 300) }, (_, index) => ({
+        time: Date.UTC(2026, 0, 1) + index * 86_400_000,
+        open: 100 + index * 0.2,
+        high: 102 + index * 0.2,
+        low: 98 + index * 0.2,
+        close: 101 + index * 0.2,
+        volume: 1000,
+      })),
+  };
+  const host = window.document.getElementById('host')!;
+  const chart = new MeridianChart(host, {
+    symbol: 'TEST',
+    timeframe: '1D',
+    provider,
+    theme: meridianDark,
+    historyBars: 200,
+    onScalePriceAction: (action, price) => { actions.push([action, price]); },
+  });
+  try {
+    await wait(120);
+    const chart_ = chart as unknown as Record<string, never> as {
+      barList: unknown[]; plotWidth: number; hover: { x: number; y: number } | null; motion: string | null;
+      scaleZoomPending: number; panes: { scale: { min: number; max: number } }[];
+      scaleButtonAt: (hover: { x: number; y: number } | null) => { x: number; y: number } | null;
+    };
+    assert.ok(chart_.barList.length > 0, 'the provider bars loaded');
+    assert.ok(chart_.plotWidth > 0, 'the chart laid itself out');
+
+    const canvas = host.querySelector('canvas')!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }) as MouseEvent & Record<string, unknown>;
+      event.pointerType = 'mouse';
+      event.pointerId = 1;
+      return event;
+    };
+
+    // Hovering shows the crosshair's theme-surface price badge with the ring-plus button.
+    canvas.dispatchEvent(fire('pointermove', 500, 250));
+    await wait(60);
+    const overlay = host.querySelector('canvas.mc-overlay')!;
+    const ops = (overlay.getContext('2d') as unknown as ProxyObject).__ops;
+    assert.ok(ops.some((entry) => entry.op === 'fillStyle' && entry.value === meridianDark.ui.surfaceRaised), 'the badge takes the theme surface');
+    assert.ok(ops.some((entry) => entry.op === 'strokeStyle' && entry.value === meridianDark.ui.border), 'the badge carries a soft border');
+    assert.ok(ops.some((entry) => entry.op === 'arc' && entry.args?.[2] === 6.5), 'the badge carries the ring-plus');
+    assert.ok(ops.some((entry) => entry.op === 'fillText'), 'the badge shows the price');
+
+    // Pressing the ring-plus opens the five-action menu.
+    const button = chart_.scaleButtonAt(chart_.hover);
+    assert.ok(button, 'the scale button sits at the crosshair');
+    canvas.dispatchEvent(fire('pointerdown', button!.x, button!.y));
+    const menu = window.document.querySelector('.mc-menu-popup');
+    assert.ok(menu, 'pressing the plus opens the menu');
+    const items = Array.from(menu!.querySelectorAll('.mc-item')) as HTMLElement[];
+    assert.equal(items.length, 5, 'the menu holds the five TradingView actions');
+    assert.ok(items.some((item) => (item.textContent ?? '').includes('Add alert at')), 'alert action');
+    assert.ok(items.some((item) => (item.textContent ?? '').includes('Draw horizontal line at')), 'draw-line action');
+
+    // "Draw horizontal line" commits a real horizontal-line drawing and tells the host.
+    items.find((item) => (item.textContent ?? '').includes('Draw horizontal line'))!.click();
+    await wait(30);
+    assert.ok(chart.drawings().some((drawing) => drawing.type === 'horizontal-line'), 'a horizontal line was drawn');
+    assert.ok(actions.some(([action]) => action === 'draw-line'), 'the host hears of the drawn line');
+
+    // The alert action reaches the host too.
+    canvas.dispatchEvent(fire('pointerdown', button!.x, button!.y));
+    const menuAgain = window.document.querySelector('.mc-menu-popup')!;
+    Array.from(menuAgain.querySelectorAll('.mc-item')).find((item) => (item.textContent ?? '').includes('Add alert'))!.click();
+    assert.ok(actions.some(([action, price]) => action === 'alert' && typeof price === 'number'), 'the host hears of the alert');
+
+    // The wheel over the price scale eases the range: a motion runs, the notch joins it, and the
+    // span ends near one 1.15-step narrower — not jumping in a single event.
+    const scale = chart_.panes[0].scale;
+    const spanBefore = scale.max - scale.min;
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: -100, deltaMode: 0 }));
+    assert.equal(chart_.motion, 'scale-zoom', 'the zoom eases over frames');
+    assert.ok(chart_.scaleZoomPending !== 0, 'the notch waits to be eased in');
+    await wait(500);
+    const spanAfter = scale.max - scale.min;
+    assert.ok(spanAfter < spanBefore, 'wheeling up narrows the price range');
+    assert.ok(Math.abs(spanAfter / spanBefore - 1 / 1.15) < 0.05, 'one eased notch totals ≈ 1.15×');
+    assert.equal(chart_.scaleZoomPending, 0, 'the pending notches drained');
+    assert.equal(chart_.motion, null, 'the motion finished');
+  } finally {
+    dom.window.close();
+  }
+});

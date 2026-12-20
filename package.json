@@ -69,6 +69,7 @@
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "fflate": "0.8.4",
+    "jsdom": "^31.3.0",
     "pinets": "0.13.1",
     "tsx": "4.23.16",
     "typescript": "7.0.2",

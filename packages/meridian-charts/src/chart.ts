@@ -4533,17 +4533,30 @@ export class MeridianChart {
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
   }
 
-  // The crosshair's price badge: white, with the price scale's "+" button at its left end —
-  // clicking it opens the price's menu (alert, orders, a drawn line).
+  // The crosshair's price badge: TradingView's rounded tag in the theme's own raised surface, with
+  // the price scale's "+" button at its left end — clicking it opens the price's menu (alert,
+  // orders, a drawn line).
   private priceTag(pane: Pane, y: number): void {
     const ctx = this.context;
     const text = this.axisText(pane, pane.scale.yToPrice(y));
     const height = this.tagHeight() + 1;
+    const left = this.plotWidth + 3;
+    const width = this.width - this.plotWidth - 6;
     ctx.font = this.scaleFont();
-    ctx.fillStyle = '#ffffff';
-    this.fillTag(this.plotWidth + 3, y - height / 2, this.width - this.plotWidth - 6, height);
-    const ink = readableTextOn('#ffffff', this.theme);
-    // The "+" button: a ring with a plus, dark on the white badge.
+    // The badge takes the theme's raised surface with a soft border, so it reads like TradingView's
+    // tag in every theme — pale on dark, deep on light.
+    const fill = this.theme.ui.surfaceRaised;
+    ctx.fillStyle = fill;
+    this.fillTag(left, y - height / 2, width, height);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.beginPath();
+      ctx.roundRect(left, y - height / 2, width, height, 4);
+      ctx.strokeStyle = this.theme.ui.border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    const ink = readableTextOn(fill, this.theme);
+    // The "+" button: a ring with a plus, in the badge's ink.
     const cx = this.plotWidth + 17;
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.4;
@@ -4616,7 +4629,7 @@ export class MeridianChart {
     }
     if (pane && this.chartSettings.isPriceCrosshairLabelShown) this.priceTag(pane, this.crosshairY(hover));
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
-    // The price scale's white badge carries the menu's "+" button (see priceTag); the crosshair
+    // The price scale's badge carries the menu's "+" button (see priceTag); the crosshair
     // itself is the dashed lines and their tags above.
   }
 
