@@ -47,7 +47,8 @@ export default class BrowserWebSocket extends EventEmitter {
 
   send(data: Uint8Array | ArrayBuffer, callback?: (error?: Error) => void): void {
     try {
-      this.socket.send(data as Uint8Array);
+      const bytes = data instanceof ArrayBuffer ? data : new Uint8Array(data).slice().buffer;
+      this.socket.send(bytes);
       callback?.();
     } catch (error) {
       callback?.(error instanceof Error ? error : new Error('The socket could not send'));

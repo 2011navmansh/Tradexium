@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { randomInt } from 'node:crypto';
-import type { Account, Bar, TerminalEvent, TerminalEvents, TerminalMethod, TerminalMethods, CheckResult, LinkState, Order, Position, SymbolSpec, TerminalStatus, Tick, Timeframe, TradeRequest, TradeResult, TradeSnapshot } from '../shared/protocol';
+import type { Account, Bar, TerminalEvent, TerminalEvents, TerminalMethod, TerminalMethods, CheckResult, LinkState, Position, SymbolSpec, TerminalStatus, Tick, Timeframe, TradeRequest, TradeResult, TradeSnapshot } from '../shared/protocol';
 import { adjustDepthPrice, decodeDepth, WebDepthBook } from './mt5-web-depth';
 import { Mt5WebClient, type WebCredentials } from './mt5-web-client';
 import { WebProtocolError } from './mt5-web-transport';
