@@ -24,9 +24,21 @@ const hourFormat = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute:
 
 const selectPrefs = (state: Prefs) => state;
 
-export function MoreSheet({ error, isSharing, onInfo, onShare, onClose, onReplay }: MoreSheetProps) {
-  const { layout, chartLook } = useStore(prefs, selectPrefs);
-  const setLook = (patch: Partial<typeof chartLook>) => prefs.set({ chartLook: { ...chartLook, ...patch } });
+export function MoreSheet({ error, isSharing, onInfo, onChartSettings, onShare, onClose, onReplay }: MoreSheetProps) {
+  const { layout, chartSettings } = useStore(prefs, selectPrefs);
+  const setChart = (patch: Partial<ChartSettings>) => prefs.set({ chartSettings: { ...chartSettings, ...patch } });
+  // The quick toggles the More sheet offers are a subset of the full chart settings; the grid
+  // toggle spans both grid lines the settings hold.
+  const setToggle = (key: ChartToggle, isOn: boolean): void => {
+    if (key === 'isGridShown') setChart({ isVerticalGridShown: isOn, isHorizontalGridShown: isOn });
+    else if (key === 'isCountdownShown') setChart({ isCountdownShown: isOn });
+    else if (key === 'isBidPriceLineShown') setChart({ isBidPriceLineShown: isOn });
+    else if (key === 'isStudyValuesShown') setChart({ isStudyValuesShown: isOn });
+    else setChart({ isScaleInverted: isOn });
+  };
+  const toggleIsOn = (key: ChartToggle): boolean => key === 'isGridShown'
+    ? chartSettings.isVerticalGridShown && chartSettings.isHorizontalGridShown
+    : chartSettings[key];
 
   return (
     <Sheet title="More" isTall onClose={onClose}>
@@ -34,6 +46,7 @@ export function MoreSheet({ error, isSharing, onInfo, onShare, onClose, onReplay
         <ActionTile icon="replay" label="Bar replay" detail="Trade the past, bar by bar" onClick={onReplay} />
         <ActionTile icon="share" label={isSharing ? 'Preparing...' : 'Share'} detail="The chart as a picture" isDisabled={isSharing} onClick={onShare} />
         <ActionTile icon="info" label="Symbol info" detail="Spread, ranges, events" onClick={onInfo} />
+        <ActionTile icon="gear" label="Chart settings" detail="Colours, grid, scale and more" onClick={onChartSettings} />
       </div>
       {error && <p className="field-error more-error">{error}</p>}
       <section className="sheet-section">
@@ -53,9 +66,9 @@ export function MoreSheet({ error, isSharing, onInfo, onShare, onClose, onReplay
       </section>
       <section className="sheet-section">
         <h3>Chart</h3>
-        <Segmented label="Price scale" value={chartLook.scaleMode} options={scaleModes} onChange={(scaleMode) => setLook({ scaleMode })} />
+        <Segmented label="Price scale" value={chartSettings.scaleMode} options={scaleModes} onChange={(scaleMode) => setChart({ scaleMode })} />
         <div className="group-card">
-          {chartToggles.map((toggle) => <SwitchRow key={toggle.key} label={toggle.label} isOn={chartLook[toggle.key]} onChange={(isOn) => setLook({ [toggle.key]: isOn })} />)}
+          {chartToggles.map((toggle) => <SwitchRow key={toggle.key} label={toggle.label} isOn={toggleIsOn(toggle.key)} onChange={(isOn) => setToggle(toggle.key, isOn)} />)}
         </div>
       </section>
     </Sheet>

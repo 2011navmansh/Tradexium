@@ -80,7 +80,7 @@ function restore(value: unknown): Prefs {
     isSolid: typeof raw.isSolid === 'boolean' ? raw.isSolid : defaultPrefs.isSolid,
     symbol: typeof raw.symbol === 'string' && raw.symbol ? raw.symbol : defaultPrefs.symbol,
     layout: chartLayouts.some((layout) => layout.key === raw.layout) ? raw.layout as ChartLayout : defaultPrefs.layout,
-    chartSettings: restoreSettings(raw.chartSettings ?? null),
+    chartSettings: restoreSettings(raw.chartSettings ?? defaultChartSettings),
     timeframe: feedTimeframes.some((period) => period.key === raw.timeframe) ? raw.timeframe as Timeframe : defaultPrefs.timeframe,
     priceStyle: priceStyles.some((style) => style.key === raw.priceStyle) ? raw.priceStyle as PriceStyle : defaultPrefs.priceStyle,
     watchlist: isStrings(raw.watchlist) ? raw.watchlist : defaultPrefs.watchlist,
