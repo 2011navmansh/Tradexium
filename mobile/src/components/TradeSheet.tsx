@@ -68,7 +68,7 @@ function QuickTrade({ symbol }: { symbol: string }) {
     setNotice('');
     const request = {
       action: 'deal' as const, type, symbol, volume: clamp(wanted),
-      ...(isPending ? { price: extra.price ?? wanted && clamp(wanted) * 1.0005 } : {}),
+      ...(isPending ? { price: extra.price ?? ((orderTypes.find((option) => option.key === type)?.isBuy ? ask : bid) || clamp(wanted) * 1.0005) } : {}),
       ...(extra.sl ? { sl: extra.sl } : {}), ...(extra.tp ? { tp: extra.tp } : {}),
       ...(isPending && expiration ? { expiration: Math.floor(Date.now() / 1000) + Number(expiration) * 86400 } : {}),
       ...(comment.trim() ? { comment: comment.trim() } : {}),

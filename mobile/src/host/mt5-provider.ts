@@ -1,5 +1,5 @@
 import type { Bar as ChartBar, DataProvider } from '@meridian/charts';
-import type { Bar } from '../../../shared/protocol';
+import type { Bar, Timeframe } from '../../../shared/protocol';
 import { TickBarBook } from '../../../src/lib/tick-bars';
 import { fromChartTimeframe, isSecondsTimeframe, timeframeSeconds, type ChartTimeframe } from '../../../src/lib/mt5-timeframes';
 import { mt5 } from './mt5';
@@ -22,7 +22,7 @@ function timeframeOf(value: string): ChartTimeframe {
 }
 
 // The link answers at most PAGE_BARS bars before a time, so a deeper load walks back page by page.
-async function brokerBars(symbol: string, timeframe: string, limit: number, before: number | undefined): Promise<ChartBar[]> {
+async function brokerBars(symbol: string, timeframe: Timeframe, limit: number, before: number | undefined): Promise<ChartBar[]> {
   const pages: ChartBar[][] = [];
   let to = before === undefined ? undefined : Math.ceil(before / 1000);
   for (let left = limit; left > 0;) {
@@ -31,7 +31,8 @@ async function brokerBars(symbol: string, timeframe: string, limit: number, befo
     if (page.length) pages.unshift(page.map(toChartBar));
     if (page.length < count) break;
     left -= page.length;
-    to = page[0].time;
+    // The next page starts at the oldest bar of this one, back in the seconds the link speaks.
+    to = Math.floor(page[0].time / 1000);
   }
   return pages.flat();
 }

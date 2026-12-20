@@ -13,7 +13,7 @@ const selectSettings = (state: Prefs) => state.chartSettings;
 // and steppers for the numbers. Every change applies to the live chart and is saved.
 export function ChartSettingsSheet({ chart, theme, onClose }: { chart: MeridianChart | null; theme: MeridianTheme; onClose: () => void }) {
   const saved = useStore(prefs, selectSettings);
-  const [values, setValues] = useState<FieldValues>(() => Object.fromEntries(settingsFields(saved, theme).map((field) => [field.key, field.value])));
+  const [values, setValues] = useState<FieldValues>(() => Object.fromEntries(settingsFields(saved, theme).map((field) => [field.key, field.value])) as FieldValues);
   const [tab, setTab] = useState(() => settingsFields(saved, theme).find((field) => field.tab)?.tab ?? '');
 
   const fields = settingsFields(saved, theme);
@@ -76,21 +76,36 @@ export function ChartSettingsSheet({ chart, theme, onClose }: { chart: MeridianC
               </div>
             );
           }
+          if (field.type === 'number') {
+            return (
+              <div key={field.key} className="field-row">
+                <span className="grow">{field.label}</span>
+                <div className="volume-stepper">
+                  <button className="tap" aria-label={`Less ${field.label}`} onClick={() => change(field.key, Math.max(field.min ?? 0, Number(values[field.key]) - (field.step ?? 1)))}>−</button>
+                  <b className="num">{Number(values[field.key])}</b>
+                  <button className="tap" aria-label={`More ${field.label}`} onClick={() => change(field.key, Math.min(field.max ?? 100, Number(values[field.key]) + (field.step ?? 1)))}>+</button>
+                </div>
+              </div>
+            );
+          }
+          // Any other kind the settings surface grows later gets a plain labelled row.
           return (
             <div key={field.key} className="field-row">
               <span className="grow">{field.label}</span>
-              <div className="volume-stepper">
-                <button className="tap" aria-label={`Less ${field.label}`} onClick={() => change(field.key, Math.max(field.min ?? 0, Number(values[field.key]) - (field.step ?? 1)))}>−</button>
-                <b className="num">{Number(values[field.key])}</b>
-                <button className="tap" aria-label={`More ${field.label}`} onClick={() => change(field.key, Math.min(field.max ?? 100, Number(values[field.key]) + (field.step ?? 1)))}>+</button>
-              </div>
+              <b className="num">{String(field.value)}</b>
             </div>
           );
         })}
       </div>
       <button className="secondary-button tap" onClick={() => {
-        const defaults = Object.fromEntries(settingsFields({ ...saved } as ChartSettings, theme).map((field) => [field.key, field.value]));
-        setValues(defaults);
+        // The visible group goes back to the engine's own defaults; the other groups keep their
+        // current values, and the chart and the saved prefs follow in one step.
+        const group = settingsFields(defaultSettings, theme).filter((field) => !tab || field.tab === tab);
+        const next = { ...values, ...Object.fromEntries(group.map((field) => [field.key, field.value])) } as FieldValues;
+        setValues(next);
+        const applied = applySettingsFields(next, theme);
+        chart?.setSettings(applied);
+        prefs.set({ chartSettings: applied });
       }}>Reset the visible group</button>
     </Sheet>
   );
