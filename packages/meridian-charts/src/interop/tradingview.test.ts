@@ -230,7 +230,7 @@ test('chart settings follow the style in use, its price line and its scale mode'
   const hollow = fromTradingViewChartSettings(withState({ style: 9, priceLineColor: 'rgba(41, 98, 255, 1)', priceLineWidth: 3, priceAxisProperties: { log: true, isInverted: true } }));
   assert.equal(hollow?.priceStyle, 'hollow');
   assert.deepEqual([hollow?.settings.upColor, hollow?.settings.downColor, hollow?.settings.wickUpColor], ['#089981', '#f23645', '#089981']);
-  assert.deepEqual([hollow?.settings.lastPriceLineColor, hollow?.settings.lastPriceLineWidth, hollow?.settings.scaleMode, hollow?.settings.isScaleInverted], ['#2962ff', 3, 'log', true]);
+  assert.deepEqual([hollow?.settings.bidPriceLineColor, hollow?.settings.bidPriceLineWidth, hollow?.settings.scaleMode, hollow?.settings.isScaleInverted], ['#2962ff', 3, 'log', true]);
   const bars = fromTradingViewChartSettings(withState({ style: 0, priceAxisProperties: { percentage: true } }));
   assert.deepEqual([bars?.priceStyle, bars?.settings.upColor, bars?.settings.borderUpColor, bars?.settings.scaleMode], ['bars', '#089981', '#2a2e39', 'percent']);
   const renko = fromTradingViewChartSettings(withState({ style: 4, priceAxisProperties: { indexedTo100: true } }));

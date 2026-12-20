@@ -73,7 +73,8 @@ loads older history. The mouse wheel zooms as TradingView does: a little per not
 bar in place (hold Ctrl to zoom around the pointer), down to two bars across the chart. Drag the price
 axis to rescale it (double-click it to return to automatic scaling), drag the time axis to change the
 bar spacing (left spreads the bars, right squeezes them), and drag the boundary between panes to resize
-them. Type a letter on a chart to search for a symbol to show on it. The last price with the bar countdown, the ask line and each study's
+them. Type a letter on a chart to search for a symbol to show on it. The ask price line (above the market),
+the bid price line (where the latest candle is) with the bar countdown and each study's
 latest value sit on the price axis.
 
 Right-click the price axis to choose a regular, percent, indexed (to 100) or logarithmic scale, to
@@ -82,7 +83,7 @@ invert it, or to turn automatic scaling back on. Right-click the chart for a sho
 **Trading** at it; **Object Tree** and **Remove** (drawings or indicators); the chart's own **Theme**
 and, in a multi-chart layout, **Layout** (maximise, move the chart, apply its indicators to the
 others); and **Settings…**. Everything else is on the chart bar and the menus. Chart Settings sets the candle body, border and wick
-colours, what the status line shows, the scale mode, the last-price line and label, the countdown, the
+colours, what the status line shows, the scale mode, the ask and bid price lines and labels, the countdown, the
 right margin, the background, grid, crosshair and the symbol watermark. Settings are saved with the
 chart and with its templates; colours you leave unchanged follow the theme.
 

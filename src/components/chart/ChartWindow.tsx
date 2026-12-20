@@ -99,6 +99,9 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const brokerAsk = useStore(session, (state) => state.ticks[chart.symbol]?.ask ?? 0);
   const feedAsk = useStore(feedSymbols, (state) => state.quotes[chart.symbol]?.ask ?? 0);
   const ask = isBroker ? brokerAsk : feedAsk;
+  const brokerBid = useStore(session, (state) => state.ticks[chart.symbol]?.bid ?? 0);
+  const feedBid = useStore(feedSymbols, (state) => state.quotes[chart.symbol]?.bid ?? 0);
+  const bid = isBroker ? brokerBid : feedBid;
   const digits = spec?.digits ?? listing?.digits ?? 5;
   const description = spec?.description ?? listing?.description;
   const clockOffsetMs = useStore(session, (state) => (isBroker ? (state.account?.utcOffsetSeconds ?? 0) * 1000 : 0));
@@ -326,9 +329,15 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const alerts = useStore(priceAlerts, (state) => state.alerts.filter((alert) => alert.symbol === chart.symbol && alert.profileId === profileId && alert.isEnabled && alert.triggeredAt === null));
   useEffect(() => {
     const lines: MeridianPriceLine[] = alerts.map((alert) => ({ id: `alert-${alert.id}`, price: alert.price, color: theme.ui.warn, style: 'dashed', label: 'Alert' }));
-    if (ask) lines.push({ id: 'ask', price: ask, color: theme.chart.askLine, style: 'dotted' });
     instance?.setPriceLines(lines);
-  }, [instance, ask, theme, alerts]);
+  }, [instance, theme, alerts]);
+  // The ask and bid price lines follow the live quotes. A replay or backtest has no live quote, so
+  // the bid line falls back to where its latest bar closed.
+  const isHistorical = isReplaying || isBacktesting;
+  useEffect(() => {
+    instance?.setAskPrice(isHistorical ? null : ask || null);
+    instance?.setBidPrice(isHistorical ? null : bid || null);
+  }, [instance, ask, bid, isHistorical]);
   useEffect(() => void requireSymbols([chart.symbol]), [chart.symbol]);
   // A backtest marks its trades on the bars they opened and closed in.
   useEffect(() => {

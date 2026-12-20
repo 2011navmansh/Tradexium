@@ -45,22 +45,30 @@ test('a saved single grid colour colours both grids, and a hidden OHLC readout k
 });
 
 test('widths, font size and margins keep to their ranges', () => {
-  const restored = restoreSettings({ crosshairWidth: 0, lastPriceLineWidth: 9, scaleFontSize: 40, topMarginPercent: -5, bottomMarginPercent: 80, verticalGridStyle: 'wavy', horizontalGridStyle: 'dotted' });
+  const restored = restoreSettings({ crosshairWidth: 0, askPriceLineWidth: 0, bidPriceLineWidth: 9, scaleFontSize: 40, topMarginPercent: -5, bottomMarginPercent: 80, verticalGridStyle: 'wavy', horizontalGridStyle: 'dotted' });
   assert.deepEqual(
-    [restored.crosshairWidth, restored.lastPriceLineWidth, restored.scaleFontSize, restored.topMarginPercent, restored.bottomMarginPercent, restored.verticalGridStyle, restored.horizontalGridStyle],
-    [1, 4, 20, 0, 40, 'solid', 'dotted'],
+    [restored.crosshairWidth, restored.askPriceLineWidth, restored.bidPriceLineWidth, restored.scaleFontSize, restored.topMarginPercent, restored.bottomMarginPercent, restored.verticalGridStyle, restored.horizontalGridStyle],
+    [1, 1, 4, 20, 0, 40, 'solid', 'dotted'],
   );
 });
 
-test('the last price line follows the candle until a custom colour is chosen', () => {
-  assert.equal(applySettingsFields(formOf(), meridianDark).lastPriceLineColor, null);
-  assert.equal(applySettingsFields({ ...formOf(), lastPriceLineColorSource: 'Custom', lastPriceLineColor: '#2962ff' }, meridianDark).lastPriceLineColor, '#2962ff');
-  const custom = { ...defaultSettings, lastPriceLineColor: '#2962ff', verticalGridColor: '#101010', horizontalGridStyle: 'dashed' as const, scaleFontSize: 13 };
+test('the bid line follows the candle and the ask line the theme until a custom colour is chosen', () => {
+  assert.equal(applySettingsFields(formOf(), meridianDark).bidPriceLineColor, null);
+  assert.equal(applySettingsFields({ ...formOf(), bidPriceLineColorSource: 'Custom', bidPriceLineColor: '#2962ff' }, meridianDark).bidPriceLineColor, '#2962ff');
+  assert.equal(applySettingsFields(formOf(), meridianDark).askPriceLineColor, null);
+  assert.equal(applySettingsFields({ ...formOf(), askPriceLineColorSource: 'Custom', askPriceLineColor: '#00c853' }, meridianDark).askPriceLineColor, '#00c853');
+  const custom = { ...defaultSettings, bidPriceLineColor: '#2962ff', askPriceLineColor: '#00c853', verticalGridColor: '#101010', horizontalGridStyle: 'dashed' as const, scaleFontSize: 13 };
   assert.deepEqual(applySettingsFields(formOf(custom), meridianDark), custom);
 });
 
+test('a saved last-price line becomes the bid price line', () => {
+  const { isBidPriceLineShown, bidPriceLineColor, bidPriceLineWidth, isBidPriceLabelShown, ...rest } = defaultSettings;
+  const restored = restoreSettings({ ...rest, isLastPriceLineShown: false, lastPriceLineColor: '#ff0000', lastPriceLineWidth: 3, isLastPriceLabelShown: false });
+  assert.deepEqual([restored.isBidPriceLineShown, restored.bidPriceLineColor, restored.bidPriceLineWidth, restored.isBidPriceLabelShown], [false, '#ff0000', 3, false]);
+});
+
 test('a chart switched to another theme drops its own colours and keeps the rest', () => {
-  const custom = { ...themeSettings(defaultSettings, dusk), lastPriceLineColor: '#ff0000', scaleFontSize: 14, isVerticalGridShown: false };
+  const custom = { ...themeSettings(defaultSettings, dusk), bidPriceLineColor: '#ff0000', askPriceLineColor: '#00c853', scaleFontSize: 14, isVerticalGridShown: false };
   const switched = withThemeColors(custom);
   assert.deepEqual(switched, { ...defaultSettings, scaleFontSize: 14, isVerticalGridShown: false });
 });

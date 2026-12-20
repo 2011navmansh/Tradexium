@@ -74,14 +74,14 @@ Rules for using this list:
 | Pan, wheel zoom, keyboard navigation, scroll to latest | Drawn | Workspace board. |
 | Drag the time and price axes; double-click to reset | Drawn | Workspace board. |
 | Price axis menu: Auto, Reset, Invert, Regular, Percent, Indexed to 100, Logarithmic | Missing | Only an Auto button is drawn. |
-| Scale pop-up: last price label and line, countdown, indicator labels | Partly | Chart settings popover has grid, last price line and trade lines. |
+| Scale pop-up: ask and bid price labels and lines, countdown, indicator labels | Partly | Chart settings popover has grid, ask and bid price lines and trade lines. |
 | Resize indicator panes | Drawn | Workspace board. |
 | Go to a date (replay Select Date, backtest Jump to Date) | Partly | Jump to a session open is drawn. A date picker is not. |
 | Crosshair with price and time tags, shared between charts | Drawn | Workspace and Layouts boards. |
 | Cursor modes: cross, dot, arrow, eraser | Missing | Not drawn. |
 | Legend: instrument, OHLC, change, each indicator with hide, settings, remove | Partly | Values and remove are drawn. Hide and settings are not. |
-| Last price line and tag | Drawn | Workspace board. |
-| Countdown to bar close, ask line, indicator labels on the axis, instrument watermark, volume bars | Missing | Five separate options, none drawn. |
+| Ask and bid price lines and tags | Drawn | Workspace board. |
+| Countdown to bar close, indicator labels on the axis, instrument watermark, volume bars | Missing | Five separate options, none drawn. |
 | Chart status pills: SIM, AI agent with its activity | Drawn | Workspace and AI Agent boards. |
 | Chart Settings dialog: Symbol, Status line, Scales and Appearance tabs (about 40 options), template menu, defaults | Partly | Settings > Chart has the chart type and templates. The four tabs of options are not drawn. |
 | Chart right-click menu: reset view, copy price, paste, add alert at price, Trading submenu with the pending orders that fit the pointer, object tree, remove, theme, layout, settings | Missing | No right-click menu is drawn anywhere on a chart. |

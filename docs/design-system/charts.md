@@ -55,7 +55,7 @@ Stops, targets, pending orders, alerts and the plan are lines on the chart with 
 
 - The plot is an SVG with a fixed `viewBox` for candles and series, and HTML overlays positioned in percent of the plot for everything else.
 - Grid lines are `.gridline` at each price label.
-- The last price is a dotted line across the plot and a `.pricetag` on the axis, `up` or `down` by the last bar's direction.
+- The ask price is a dotted line across the plot above the market, and the bid price is a dotted line where the latest candle is, each with a `.pricetag` on the axis: the bid tag in `up` or `down` by the last bar's direction, the ask tag in the theme's ask-line colour.
 - The crosshair shows price on the price axis and time on the time axis, and feeds the Data Window.
 
 ## Marks made by the agent and by a backtest

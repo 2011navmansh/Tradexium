@@ -479,6 +479,9 @@ export class MeridianChart {
   private studies: StudyState[] = [];
   private drawingList: SerializedDrawing[] = [];
   private priceLines: MeridianPriceLine[] = [];
+  // The live ask and bid quotes the host feeds for the price lines; null until it sends one.
+  private askPrice: number | null = null;
+  private bidPrice: number | null = null;
   private tradeMarkers: MeridianTradeMarker[] = [];
   // The drawing the floating toolbar and settings act on, and every selected drawing (Ctrl+click and
   // Ctrl+drag select several, as in TradingView).
@@ -796,6 +799,22 @@ export class MeridianChart {
 
   setPriceLines(lines: MeridianPriceLine[]): void {
     this.priceLines = lines;
+    this.invalidate();
+  }
+
+  // The live quotes drawn as the ask price line (above the market) and the bid price line (where the
+  // latest candle is); null hides that line.
+  setAskPrice(price: number | null): void {
+    const next = price !== null && Number.isFinite(price) ? price : null;
+    if (next === this.askPrice) return;
+    this.askPrice = next;
+    this.invalidate();
+  }
+
+  setBidPrice(price: number | null): void {
+    const next = price !== null && Number.isFinite(price) ? price : null;
+    if (next === this.bidPrice) return;
+    this.bidPrice = next;
     this.invalidate();
   }
 
@@ -2216,11 +2235,13 @@ export class MeridianChart {
     this.closeMenu?.();
     this.closeTextEditor(true);
     const settings = this.chartSettings;
-    const toggle = (key: 'isCountdownShown' | 'isLastPriceLabelShown' | 'isLastPriceLineShown' | 'isStudyLabelsShown', label: string): MenuEntry => ({ label, isChecked: settings[key], action: () => this.setSettings({ [key]: !settings[key] }) });
+    const toggle = (key: 'isCountdownShown' | 'isAskPriceLabelShown' | 'isAskPriceLineShown' | 'isBidPriceLabelShown' | 'isBidPriceLineShown' | 'isStudyLabelsShown', label: string): MenuEntry => ({ label, isChecked: settings[key], action: () => this.setSettings({ [key]: !settings[key] }) });
     const entries = this.scaleMenu(this.panes[0]);
     const labels: MenuEntry[] = [
-      toggle('isLastPriceLabelShown', 'Last price label'),
-      toggle('isLastPriceLineShown', 'Last price line'),
+      toggle('isAskPriceLabelShown', 'Ask price label'),
+      toggle('isAskPriceLineShown', 'Ask price line'),
+      toggle('isBidPriceLabelShown', 'Bid price label'),
+      toggle('isBidPriceLineShown', 'Bid price line'),
       toggle('isCountdownShown', 'Countdown to bar close'),
       toggle('isStudyLabelsShown', 'Indicator value labels'),
       separator,
@@ -3597,7 +3618,8 @@ export class MeridianChart {
         for (const study of this.studies) if (study.isVisible && study.paneId === pane.id) this.paintStudy(study, pane, from, to);
         this.paintPriceLines(pane);
         if (hasBars) this.paintTradeMarkers(pane);
-        if (hasBars && settings.isLastPriceLineShown) this.paintLastPrice(pane);
+        if (settings.isBidPriceLineShown) this.paintBidPrice(pane);
+        if (settings.isAskPriceLineShown) this.paintAskPrice(pane);
         if (!this.isHidden) this.paintDrawings();
       } else {
         for (const study of this.studies) if (study.isVisible && study.paneId === pane.id) this.paintStudy(study, pane, from, to);
@@ -4215,16 +4237,18 @@ export class MeridianChart {
     return this.displayBars[this.displayBars.length - 1];
   }
 
-  private paintLastPrice(pane: Pane): void {
+  // The bid price: where the latest candle is, or the host's live bid quote once it sends one.
+  private paintBidPrice(pane: Pane): void {
     const bar = this.lastBar();
-    if (!bar) return;
+    const price = this.bidPrice ?? (bar ? this.barList[this.barList.length - 1].close : null);
+    if (price === null) return;
     const ctx = this.context;
     const colors = this.colors();
-    const { lastPriceLineColor, lastPriceLineWidth } = this.chartSettings;
-    const y = this.crisp(pane.scale.priceToY(this.barList[this.barList.length - 1].close));
-    ctx.strokeStyle = lastPriceLineColor ?? (bar.close >= bar.open ? colors.up : colors.down);
-    ctx.lineWidth = lastPriceLineWidth;
-    ctx.setLineDash([lastPriceLineWidth, lastPriceLineWidth * 2]);
+    const { bidPriceLineColor, bidPriceLineWidth } = this.chartSettings;
+    const y = this.crisp(pane.scale.priceToY(price));
+    ctx.strokeStyle = bidPriceLineColor ?? (bar && bar.close < bar.open ? colors.down : colors.up);
+    ctx.lineWidth = bidPriceLineWidth;
+    ctx.setLineDash([bidPriceLineWidth, bidPriceLineWidth * 2]);
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(this.plotWidth, y);
@@ -4232,7 +4256,25 @@ export class MeridianChart {
     ctx.setLineDash([]);
   }
 
-  // Price tags on the axis: host lines, the last price with its countdown, and study values.
+  // The ask price: above the market, fed by the host's live ask quote.
+  private paintAskPrice(pane: Pane): void {
+    const price = this.askPrice;
+    if (price === null) return;
+    const ctx = this.context;
+    const { askPriceLineColor, askPriceLineWidth } = this.chartSettings;
+    const y = this.crisp(pane.scale.priceToY(price));
+    ctx.strokeStyle = askPriceLineColor ?? this.theme.chart.askLine;
+    ctx.lineWidth = askPriceLineWidth;
+    ctx.setLineDash([askPriceLineWidth, askPriceLineWidth * 2]);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(this.plotWidth, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Price tags on the axis: host lines, the ask and bid price, with the bar countdown on the bid,
+  // and study values.
   private paintAxisTags(): void {
     const pane = this.panes[0];
     const settings = this.chartSettings;
@@ -4248,13 +4290,18 @@ export class MeridianChart {
         this.axisTag(target, value, this.axisText(target, value), plot.colors?.[index] ?? plot.color);
       }
     }
+    if (settings.isAskPriceLabelShown && this.askPrice !== null) {
+      const color = settings.askPriceLineColor ?? this.theme.chart.askLine;
+      this.axisTag(pane, this.askPrice, this.axisText(pane, this.askPrice), color);
+    }
+    if (!settings.isBidPriceLabelShown) return;
     const bar = this.lastBar();
-    if (!bar || !settings.isLastPriceLabelShown) return;
+    const price = this.bidPrice ?? (bar ? this.barList[this.barList.length - 1].close : null);
+    if (price === null) return;
     const colors = this.colors();
-    const color = bar.close >= bar.open ? colors.up : colors.down;
-    const close = this.barList[this.barList.length - 1].close;
-    const remaining = settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time - this.clockOffsetMs + this.interval - Date.now() : -1;
-    this.axisTag(pane, close, this.axisText(pane, close), color, remaining > 0 && remaining <= this.interval ? formatCountdown(remaining) : undefined);
+    const color = bar && bar.close < bar.open ? colors.down : colors.up;
+    const remaining = bar && settings.isCountdownShown && !this.replay && this.interval < timeUnits.DAY ? bar.time - this.clockOffsetMs + this.interval - Date.now() : -1;
+    this.axisTag(pane, price, this.axisText(pane, price), color, remaining > 0 && remaining <= this.interval ? formatCountdown(remaining) : undefined);
   }
 
   // Axis tags are small rounded labels, like the tags the host draws over the plot.

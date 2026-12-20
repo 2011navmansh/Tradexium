@@ -39,11 +39,16 @@ export interface ChartSettings {
   isBarChangeShown: boolean;
   isStudyValuesShown: boolean;
   isStudyArgumentsShown: boolean;
-  isLastPriceLineShown: boolean;
+  isAskPriceLabelShown: boolean;
+  isAskPriceLineShown: boolean;
+  // Null takes the theme's ask line colour.
+  askPriceLineColor: string | null;
+  askPriceLineWidth: number;
+  isBidPriceLabelShown: boolean;
+  isBidPriceLineShown: boolean;
   // Null takes the last candle's colour.
-  lastPriceLineColor: string | null;
-  lastPriceLineWidth: number;
-  isLastPriceLabelShown: boolean;
+  bidPriceLineColor: string | null;
+  bidPriceLineWidth: number;
   isCountdownShown: boolean;
   isStudyLabelsShown: boolean;
   isPriceCrosshairLabelShown: boolean;
@@ -86,10 +91,14 @@ export const defaultSettings: ChartSettings = {
   isBarChangeShown: true,
   isStudyValuesShown: true,
   isStudyArgumentsShown: true,
-  isLastPriceLineShown: true,
-  lastPriceLineColor: null,
-  lastPriceLineWidth: 1,
-  isLastPriceLabelShown: true,
+  isAskPriceLabelShown: true,
+  isAskPriceLineShown: true,
+  askPriceLineColor: null,
+  askPriceLineWidth: 1,
+  isBidPriceLabelShown: true,
+  isBidPriceLineShown: true,
+  bidPriceLineColor: null,
+  bidPriceLineWidth: 1,
   isCountdownShown: true,
   isStudyLabelsShown: true,
   isPriceCrosshairLabelShown: true,
@@ -110,7 +119,7 @@ const scaleModes: { mode: ScaleMode; label: string }[] = [
 
 const colourKeys = [
   'upColor', 'downColor', 'borderUpColor', 'borderDownColor', 'wickUpColor', 'wickDownColor', 'background', 'backgroundGradient',
-  'verticalGridColor', 'horizontalGridColor', 'crosshairColor', 'textColor', 'scaleLineColor', 'separatorColor', 'lastPriceLineColor',
+  'verticalGridColor', 'horizontalGridColor', 'crosshairColor', 'textColor', 'scaleLineColor', 'separatorColor', 'askPriceLineColor', 'bidPriceLineColor',
 ] as const;
 
 const lineStyleKeys = ['crosshairStyle', 'verticalGridStyle', 'horizontalGridStyle'] as const;
@@ -119,14 +128,16 @@ const numberRanges = {
   rightMarginBars: [0, 100],
   crosshairWidth: [1, 4],
   scaleFontSize: [8, 20],
-  lastPriceLineWidth: [1, 4],
+  askPriceLineWidth: [1, 4],
+  bidPriceLineWidth: [1, 4],
   topMarginPercent: [0, 40],
   bottomMarginPercent: [0, 40],
 } as const satisfies Partial<Record<keyof ChartSettings, readonly [number, number]>>;
 
 const lineStyles: readonly LineStyle[] = ['solid', 'dashed', 'dotted'];
 const backgroundStyles = ['Solid', 'Gradient'] as const;
-const lastPriceLineColours = ['Candle colour', 'Custom'] as const;
+const askPriceLineColours = ['Ask colour', 'Custom'] as const;
+const bidPriceLineColours = ['Candle colour', 'Custom'] as const;
 const isColour = (value: unknown): value is string => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
 // Settings saved before a setting was split keep looking the same: one grid colour becomes both
@@ -138,6 +149,12 @@ function migrate(saved: Record<string, unknown>): Record<string, unknown> {
     migrated.horizontalGridColor = saved.gridColor;
   }
   if (!('isBarChangeShown' in saved) && saved.isOhlcShown === false) migrated.isBarChangeShown = false;
+  // The ask and bid lines replaced the single last-price line: a saved last-price line becomes the
+  // bid line, which follows the latest candle as it did.
+  if (!('isBidPriceLineShown' in saved) && 'isLastPriceLineShown' in saved) migrated.isBidPriceLineShown = saved.isLastPriceLineShown;
+  if (!('bidPriceLineColor' in saved) && 'lastPriceLineColor' in saved) migrated.bidPriceLineColor = saved.lastPriceLineColor;
+  if (!('bidPriceLineWidth' in saved) && 'lastPriceLineWidth' in saved) migrated.bidPriceLineWidth = saved.lastPriceLineWidth;
+  if (!('isBidPriceLabelShown' in saved) && 'isLastPriceLabelShown' in saved) migrated.isBidPriceLabelShown = saved.isLastPriceLabelShown;
   return migrated;
 }
 
@@ -214,16 +231,21 @@ export function settingsFields(settings: ChartSettings, theme: MeridianTheme): F
     { key: 'isBarChangeShown', label: 'Bar change values', tab: 'Status line', type: 'checkbox', value: settings.isBarChangeShown },
     { key: 'isStudyValuesShown', label: 'Indicator values', tab: 'Status line', type: 'checkbox', value: settings.isStudyValuesShown },
     { key: 'isStudyArgumentsShown', label: 'Indicator arguments', tab: 'Status line', type: 'checkbox', value: settings.isStudyArgumentsShown },
+    { key: 'isAskPriceLabelShown', label: 'Ask price label', tab: 'Scales', type: 'checkbox', value: settings.isAskPriceLabelShown },
+    { key: 'isAskPriceLineShown', label: 'Ask price line', tab: 'Scales', type: 'checkbox', value: settings.isAskPriceLineShown },
+    { key: 'askPriceLineColorSource', label: 'Ask price line colour', tab: 'Scales', type: 'select', value: settings.askPriceLineColor ? 'Custom' : 'Ask colour', options: askPriceLineColours },
+    colour('askPriceLineColor', 'Custom ask colour', 'Scales', chart.askLine),
+    number('askPriceLineWidth', 'Ask price line width', 'Scales'),
+    { key: 'isBidPriceLabelShown', label: 'Bid price label', tab: 'Scales', type: 'checkbox', value: settings.isBidPriceLabelShown },
+    { key: 'isBidPriceLineShown', label: 'Bid price line', tab: 'Scales', type: 'checkbox', value: settings.isBidPriceLineShown },
+    { key: 'bidPriceLineColorSource', label: 'Bid price line colour', tab: 'Scales', type: 'select', value: settings.bidPriceLineColor ? 'Custom' : 'Candle colour', options: bidPriceLineColours },
+    { key: 'bidPriceLineColor', label: 'Custom bid colour', tab: 'Scales', type: 'color', value: settings.bidPriceLineColor ?? settings.upColor ?? chart.up },
+    number('bidPriceLineWidth', 'Bid price line width', 'Scales'),
     { key: 'scaleMode', label: 'Price scale', tab: 'Scales', type: 'select', value: scaleModes.find((option) => option.mode === settings.scaleMode)!.label, options: scaleModes.map((option) => option.label) },
     { key: 'isScaleInverted', label: 'Invert scale', tab: 'Scales', type: 'checkbox', value: settings.isScaleInverted },
     colour('textColor', 'Text colour', 'Scales', chart.text),
     number('scaleFontSize', 'Font size', 'Scales'),
     colour('scaleLineColor', 'Scale lines', 'Scales', chart.border),
-    { key: 'isLastPriceLabelShown', label: 'Last price label', tab: 'Scales', type: 'checkbox', value: settings.isLastPriceLabelShown },
-    { key: 'isLastPriceLineShown', label: 'Last price line', tab: 'Scales', type: 'checkbox', value: settings.isLastPriceLineShown },
-    { key: 'lastPriceLineColorSource', label: 'Last price line colour', tab: 'Scales', type: 'select', value: settings.lastPriceLineColor ? 'Custom' : 'Candle colour', options: lastPriceLineColours },
-    { key: 'lastPriceLineColor', label: 'Custom line colour', tab: 'Scales', type: 'color', value: settings.lastPriceLineColor ?? settings.upColor ?? chart.up },
-    number('lastPriceLineWidth', 'Last price line width', 'Scales'),
     { key: 'isCountdownShown', label: 'Countdown to bar close', tab: 'Scales', type: 'checkbox', value: settings.isCountdownShown },
     { key: 'isStudyLabelsShown', label: 'Indicator labels', tab: 'Scales', type: 'checkbox', value: settings.isStudyLabelsShown },
     { key: 'isPriceCrosshairLabelShown', label: 'Crosshair price label', tab: 'Scales', type: 'checkbox', value: settings.isPriceCrosshairLabelShown },
@@ -252,7 +274,7 @@ export function settingsFields(settings: ChartSettings, theme: MeridianTheme): F
 // the theme.
 export function applySettingsFields(values: FieldValues, theme: MeridianTheme): ChartSettings {
   const { chart } = theme;
-  const themeColours: Record<Exclude<(typeof colourKeys)[number], 'backgroundGradient' | 'lastPriceLineColor'>, string> = {
+  const themeColours: Record<Exclude<(typeof colourKeys)[number], 'backgroundGradient' | 'askPriceLineColor' | 'bidPriceLineColor'>, string> = {
     upColor: chart.up, downColor: chart.down, borderUpColor: chart.up, borderDownColor: chart.down, wickUpColor: chart.up, wickDownColor: chart.down,
     background: chart.background, verticalGridColor: chart.grid, horizontalGridColor: chart.grid, crosshairColor: chart.crosshair, textColor: chart.text,
     scaleLineColor: chart.border, separatorColor: chart.border,
@@ -266,8 +288,10 @@ export function applySettingsFields(values: FieldValues, theme: MeridianTheme): 
   // A solid colour over a gradient theme has to be stored, or the theme's gradient would return.
   if (!isGradient && themeGradient && result.background === null) result.background = values.background;
   delete result.backgroundStyle;
-  result.lastPriceLineColor = values.lastPriceLineColorSource === 'Custom' ? values.lastPriceLineColor : null;
-  delete result.lastPriceLineColorSource;
+  result.askPriceLineColor = values.askPriceLineColorSource === 'Custom' ? values.askPriceLineColor : null;
+  delete result.askPriceLineColorSource;
+  result.bidPriceLineColor = values.bidPriceLineColorSource === 'Custom' ? values.bidPriceLineColor : null;
+  delete result.bidPriceLineColorSource;
   result.scaleMode = scaleModes.find((option) => option.label === values.scaleMode)?.mode ?? 'normal';
   return restoreSettings(result);
 }
