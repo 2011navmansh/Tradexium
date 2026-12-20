@@ -21,7 +21,8 @@ import { getTheme } from '@meridian/charts/themes';
 import { applySurface, chartTheme, clearSurface, themeStore } from '../../lib/theme';
 import { importedThemes } from '../../lib/custom-themes';
 import { focusChart, isSyncedDrawings, layoutDrawings, setLayoutDrawings, updateChart, workspace, type ChartConfig } from '../../lib/workspace';
-import { chartMenu, liteChartMenu } from '../../lib/chart-menu';
+import { addAlert, chartMenu, liteChartMenu } from '../../lib/chart-menu';
+import { newOrder } from '../../lib/commands';
 import { openContextMenu } from '../../lib/context-menu';
 import { OneClickPanel } from './OneClickPanel';
 import { TradeMarks } from './TradeMarks';
@@ -156,6 +157,12 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       digits: symbolDigits(current.symbol),
       settings: current.settings,
       drawingTemplates: drawingTemplateStore,
+      // The price scale's "+" menu: an alert at the price, or the order ticket for it; the chart
+      // draws the horizontal line itself.
+      onScalePriceAction: (action, price) => {
+        if (action === 'alert') addAlert(current.symbol, price, symbolDigits(current.symbol));
+        else if (action !== 'draw-line') newOrder(current.symbol);
+      },
     });
     let isApplying = true;
     // A remount (layout change, maximizing) destroys this engine while its restore below may still

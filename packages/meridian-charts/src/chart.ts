@@ -52,7 +52,14 @@ export interface MeridianChartOptions {
   watermark?: string;
   // Named templates for each drawing tool, offered in a drawing's settings.
   drawingTemplates?: DrawingTemplateStore;
+  // Actions for the price scale's "+" button menu, at the crosshair's price. The host places its
+  // own alerts and orders; 'draw-line' is drawn by the chart itself either way.
+  onScalePriceAction?(action: ScalePriceAction, price: number): void;
 }
+
+// What the price scale's "+" button can do at a price: the chart's own line, or the host's alert
+// and order actions.
+export type ScalePriceAction = 'alert' | 'sell' | 'buy' | 'order' | 'draw-line';
 
 export interface MeridianPriceLine {
   id: string;
@@ -311,7 +318,7 @@ interface PanSample {
   readonly time: number;
 }
 
-type ViewMotion = 'glide' | 'zoom' | 'return';
+type ViewMotion = 'glide' | 'zoom' | 'scale-zoom' | 'return';
 
 // The pill at the plot's lower right, in the order it is drawn.
 const viewControls = [
@@ -367,6 +374,10 @@ const GLIDE_SAMPLES = 5;
 const GLIDE_FASTEST_MS = 160;
 const ZOOM_NOTCH = 1.1;
 const ZOOM_EASE_MS = 45;
+// Wheel zoom of the price scale: a notch widens or narrows the range by 15%, eased over frames so
+// a spin glides smoothly instead of stepping.
+const SCALE_ZOOM_NOTCH = 1.15;
+const SCALE_ZOOM_EASE_MS = 60;
 const ZOOM_REST = 0.004;
 const ZOOM_BUTTON_NOTCHES = 2.4;
 const RETURN_MS = 360;
@@ -509,6 +520,11 @@ export class MeridianChart {
   private drag: Drag | null = null;
   private hover: Pt | null = null;
   private wheel = { x: 0, y: 0, time: 0 };
+  // The price scale's wheel zoom eases in through here: pending notches and the pane being scaled.
+  private scaleZoomPending = 0;
+  private scaleZoomPane: Pane | null = null;
+  // The host's handler for the scale's "+" menu, if it gave one.
+  private scalePriceAction: ((action: ScalePriceAction, price: number) => void) | null;
   private isCtrlDown = false;
   private isShiftDown = false;
   private width = 0;
@@ -595,6 +611,7 @@ export class MeridianChart {
     this.chartSettings = restoreSettings(options.settings);
     this.watermark = options.watermark ?? null;
     this.drawingTemplates = options.drawingTemplates ?? null;
+    this.scalePriceAction = options.onScalePriceAction ?? null;
 
     this.root = element('div', 'mc-root', container);
     this.root.dataset.meridianChart = this.id;
@@ -1972,18 +1989,17 @@ export class MeridianChart {
     this.main.focus({ preventScroll: true });
     if (event.button !== 0) return;
     const p = this.point(event);
+    // A press on the price scale's "+" badge opens its menu, in every cursor mode.
+    const button = this.scaleButtonAt(this.hover ?? p);
+    if (button && !this.tool && Math.hypot(p.x - button.x, p.y - button.y) <= 12) {
+      this.openScalePriceMenu(this.panes[0].scale.yToPrice(button.y), p);
+      return;
+    }
     // In cursor mode a press simply moves the staying crosshair to the pointer.
     if (this.isCrosshairMode) {
       this.crosshairPoint = p;
       this.hover = p;
       this.emitHover();
-      this.invalidate();
-      return;
-    }
-    // A press on the crosshair's "+" button drops a horizontal line at the pointer's level.
-    const button = this.crosshairButtonAt(this.hover ?? p);
-    if (button && !this.tool && Math.hypot(p.x - button.x, p.y - button.y) <= 13) {
-      this.crosshairLinePrice = this.panes[0].scale.yToPrice(p.y);
       this.invalidate();
       return;
     }
@@ -2470,6 +2486,28 @@ export class MeridianChart {
     });
   }
 
+  // The price scale's wheel zoom eases in like the time-axis zoom: a share of the pending notches
+  // is taken each frame, so one notch glides and a burst of them joins a single smooth motion.
+  private easeScaleZoom(notches: number, pane: Pane): void {
+    if (this.isMotionReduced) {
+      this.stopMotion();
+      pane.scale.stretch(Math.max(0.5, Math.min(2, SCALE_ZOOM_NOTCH ** notches)));
+      return;
+    }
+    this.scaleZoomPane = pane;
+    if (this.motion === 'scale-zoom') {
+      this.scaleZoomPending += notches;
+      return;
+    }
+    this.scaleZoomPending = notches;
+    this.startMotion('scale-zoom', (elapsed) => {
+      const share = Math.abs(this.scaleZoomPending) < ZOOM_REST ? this.scaleZoomPending : this.scaleZoomPending * (1 - Math.exp(-elapsed / SCALE_ZOOM_EASE_MS));
+      this.scaleZoomPending -= share;
+      this.scaleZoomPane?.scale.stretch(Math.max(0.5, Math.min(2, SCALE_ZOOM_NOTCH ** share)));
+      return this.scaleZoomPending !== 0;
+    });
+  }
+
   // Back to the latest bar, as `scrollToEnd`, but the view travels there.
   private returnToLatest(): void {
     const from = this.timeScale.rightEdge;
@@ -2536,10 +2574,10 @@ export class MeridianChart {
     if (deltaY) {
       const p = this.point(event);
       if (p.x >= this.plotWidth) {
-        // The wheel over the price scale zooms the price scale, as holding the scale and moving
-        // up and down does: up narrows the range, down widens it.
+        // The wheel over the price scale zooms the price scale, eased so a spin glides instead of
+        // stepping: up narrows the range, down widens it.
         const pane = this.paneAt(p.y) ?? this.panes[0];
-        pane.scale.stretch(Math.max(0.5, Math.min(2, 1 + deltaY * 0.15)));
+        this.easeScaleZoom(Math.max(-2, Math.min(2, deltaY)), pane);
       } else {
         const isAtPointer = event.ctrlKey || event.metaKey;
         this.easeZoom(Math.max(-1, Math.min(1, -deltaY)), isAtPointer ? Math.max(1, Math.min(p.x, this.plotWidth - 2)) : this.plotWidth);
@@ -4495,17 +4533,31 @@ export class MeridianChart {
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
   }
 
+  // The crosshair's price badge: white, with the price scale's "+" button at its left end —
+  // clicking it opens the price's menu (alert, orders, a drawn line).
   private priceTag(pane: Pane, y: number): void {
     const ctx = this.context;
     const text = this.axisText(pane, pane.scale.yToPrice(y));
     const height = this.tagHeight() + 1;
     ctx.font = this.scaleFont();
-    ctx.fillStyle = this.theme.ui.muted;
+    ctx.fillStyle = '#ffffff';
     this.fillTag(this.plotWidth + 3, y - height / 2, this.width - this.plotWidth - 6, height);
-    ctx.fillStyle = readableTextOn(this.theme.ui.muted, this.theme);
+    const ink = readableTextOn('#ffffff', this.theme);
+    // The "+" button: a ring with a plus, dark on the white badge.
+    const cx = this.plotWidth + 17;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, y, 6.5, 0, Math.PI * 2);
+    ctx.moveTo(cx - 3.5, y);
+    ctx.lineTo(cx + 3.5, y);
+    ctx.moveTo(cx, y - 3.5);
+    ctx.lineTo(cx, y + 3.5);
+    ctx.stroke();
+    ctx.fillStyle = ink;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(text, this.plotWidth + 8, y);
+    ctx.fillText(text, this.plotWidth + 28, y);
   }
 
   private timeTag(x: number, time: number): void {
@@ -4564,23 +4616,8 @@ export class MeridianChart {
     }
     if (pane && this.chartSettings.isPriceCrosshairLabelShown) this.priceTag(pane, this.crosshairY(hover));
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
-    // The "+" button beside the crosshair: pressing it leaves a horizontal line at its height.
-    const button = this.crosshairButtonAt(hover);
-    if (button) {
-      ctx.fillStyle = this.theme.ui.surfaceRaised;
-      ctx.beginPath();
-      ctx.arc(button.x, button.y, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = crosshair;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(button.x - 4, button.y);
-      ctx.lineTo(button.x + 4, button.y);
-      ctx.moveTo(button.x, button.y - 4);
-      ctx.lineTo(button.x, button.y + 4);
-      ctx.stroke();
-    }
+    // The price scale's white badge carries the menu's "+" button (see priceTag); the crosshair
+    // itself is the dashed lines and their tags above.
   }
 
   // The staying crosshair of cursor mode: both lines at the placed point, with their tags.
@@ -4606,16 +4643,39 @@ export class MeridianChart {
     this.timeTag(x, this.timeScale.timeAt(this.timeScale.slotAt(x)));
   }
 
-  // The "+" button that sits beside the crosshair; pressing it leaves a horizontal line where it
-  // lands. Null when no crosshair shows.
-  private crosshairButtonAt(hover: Pt | null): { x: number; y: number } | null {
+  // The "+" badge on the price scale at the crosshair's price: its round button opens the price's
+  // menu. Null when no crosshair shows or a tool is armed.
+  private scaleButtonAt(hover: Pt | null): { x: number; y: number } | null {
     if (!hover || hover.y >= this.height - TIME_AXIS_HEIGHT) return null;
     if (this.tool || this.drag) return null;
-    // TradingView reveals the "+" only once the pointer nears the price scale; it sits beside it.
-    if (hover.x < this.plotWidth - 72) return null;
-    const top = this.panes[0].top;
-    const bottom = this.height - TIME_AXIS_HEIGHT;
-    return { x: this.plotWidth - 16, y: Math.max(top + 12, Math.min(hover.y, bottom - 12)) };
+    return { x: this.plotWidth + 17, y: this.crosshairY(hover) };
+  }
+
+  // The price scale's "+" menu: TradingView's five actions at the crosshair's price. The host
+  // handles the alert and order actions; 'draw-line' is drawn by the chart itself either way.
+  private openScalePriceMenu(price: number, at: Pt): void {
+    const text = this.axisText(this.panes[0], price);
+    const symbol = this.symbol;
+    const run = (action: ScalePriceAction) => this.runScalePriceAction(action, price);
+    this.closeMenu?.();
+    this.closeMenu = openMenu(this.main, Math.max(4, at.x - 190), Math.max(4, at.y + 14), [
+      { label: `Add alert at ${text}`, icon: 'alert', action: () => run('alert') },
+      { label: `Sell ${symbol} @ ${text} limit`, icon: 'stop', action: () => run('sell') },
+      { label: `Buy ${symbol} @ ${text} stop`, icon: 'play', action: () => run('buy') },
+      { label: `Add order on ${symbol} at ${text}…`, icon: 'settings', action: () => run('order') },
+      separator,
+      { label: `Draw horizontal line at ${text}`, icon: 'horizontal-line', action: () => run('draw-line') },
+    ]);
+  }
+
+  private runScalePriceAction(action: ScalePriceAction, price: number): void {
+    if (action === 'draw-line') {
+      // The chart draws the line itself, as a horizontal-line drawing at the price; the host may
+      // also react to it.
+      const time = this.timeScale.timeAt(this.timeScale.slotAt(Math.round(this.plotWidth * 0.55)));
+      this.commit('horizontal-line', [{ time, price }], true);
+    }
+    this.scalePriceAction?.(action, price);
   }
 
   // The horizontal line the crosshair's "+" button leaves behind, dotted like the current-price

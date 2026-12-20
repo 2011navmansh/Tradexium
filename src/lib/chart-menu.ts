@@ -88,7 +88,7 @@ export function liteChartMenu(chartId: string): MenuItem[] {
   ];
 }
 
-function addAlert(symbol: string, price: number, digits: number): void {
+export function addAlert(symbol: string, price: number, digits: number): void {
   const profileId = session.get().profileId;
   const bid = session.get().ticks[symbol]?.bid;
   if (!profileId) return;
