@@ -306,17 +306,21 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       },
     };
   };
-  for (const position of positions.filter((item) => item.symbol === symbol)) {
-    lines.push(entryLine(position));
-    for (const kind of ['sl', 'tp'] as const) {
-      const hasLevel = kind === 'sl' ? !!position.sl : !!position.tp;
-      if (hasLevel || edit?.id === `pos-${position.ticket}-${kind}`) lines.push(modifyPosition(position, kind, hasLevel ? undefined : position.priceOpen));
+  // While the floating order window is composing a new order, the running trades' lines step back
+  // so the draft's own preview is the only thing drawn on the chart; they return when it closes.
+  if (!isOrderWindowOpen) {
+    for (const position of positions.filter((item) => item.symbol === symbol)) {
+      lines.push(entryLine(position));
+      for (const kind of ['sl', 'tp'] as const) {
+        const hasLevel = kind === 'sl' ? !!position.sl : !!position.tp;
+        if (hasLevel || edit?.id === `pos-${position.ticket}-${kind}`) lines.push(modifyPosition(position, kind, hasLevel ? undefined : position.priceOpen));
+      }
     }
-  }
-  for (const order of orders.filter((item) => item.symbol === symbol && orderType(item.type)?.isPending)) {
-    lines.push(modifyOrder(order, 'price'));
-    if (order.sl) lines.push(modifyOrder(order, 'sl'));
-    if (order.tp) lines.push(modifyOrder(order, 'tp'));
+    for (const order of orders.filter((item) => item.symbol === symbol && orderType(item.type)?.isPending)) {
+      lines.push(modifyOrder(order, 'price'));
+      if (order.sl) lines.push(modifyOrder(order, 'sl'));
+      if (order.tp) lines.push(modifyOrder(order, 'tp'));
+    }
   }
   const shown = lines.map((line) => (edit?.id === line.id ? { ...line, price: edit.price } : planDrag?.id === line.id ? { ...line, price: planDrag.price } : line));
   linesRef.current = shown;

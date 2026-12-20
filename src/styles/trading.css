@@ -197,6 +197,9 @@
 
 .ow-head { flex: none; display: flex; align-items: flex-start; gap: var(--space-10); padding: 16px 14px 10px 18px; cursor: grab; }
 .ow-head-btns { flex: none; display: flex; gap: var(--space-6); }
+/* The order window's "Esc" chip is a real button: clicking it closes the window, as Esc does. */
+.ow-head-btns .kbd { cursor: pointer; }
+.ow-head-btns .kbd:hover { background: var(--fill); color: var(--label); }
 .ow-body { flex: 1; min-height: 0; overflow: auto; }
 .ow-card { margin: 12px 18px 0; padding: 2px 14px; border-radius: calc(var(--radius-card) * var(--rs)); background: var(--card); }
 .ow-group { margin: 14px 18px 0; display: flex; flex-direction: column; gap: var(--space-10); }
