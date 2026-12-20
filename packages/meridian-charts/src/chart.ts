@@ -4696,12 +4696,12 @@ export class MeridianChart {
     const run = (action: ScalePriceAction) => this.runScalePriceAction(action, price);
     this.closeMenu?.();
     this.closeMenu = openMenu(this.main, Math.max(4, at.x - 190), Math.max(4, at.y + 14), [
-      { label: `Add alert at ${text}`, icon: 'alert', action: () => run('alert') },
-      { label: `Sell ${symbol} @ ${text} limit`, icon: 'stop', action: () => run('sell') },
-      { label: `Buy ${symbol} @ ${text} stop`, icon: 'play', action: () => run('buy') },
-      { label: `Add order on ${symbol} at ${text}…`, icon: 'settings', action: () => run('order') },
+      { label: `Add alert at ${text}`, icon: 'menu-alert', action: () => run('alert') },
+      { label: `Sell ${symbol} @ ${text} limit`, icon: 'menu-sell', action: () => run('sell') },
+      { label: `Buy ${symbol} @ ${text} stop`, icon: 'menu-buy', action: () => run('buy') },
+      { label: `Add order on ${symbol} at ${text}…`, icon: 'menu-order', action: () => run('order') },
       separator,
-      { label: `Draw horizontal line at ${text}`, icon: 'horizontal-line', action: () => run('draw-line') },
+      { label: `Draw horizontal line at ${text}`, icon: 'menu-horizontal-line', action: () => run('draw-line') },
     ]);
   }
 
