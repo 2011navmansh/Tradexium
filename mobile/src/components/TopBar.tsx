@@ -1,5 +1,6 @@
 import type { Bar } from '@meridian/charts';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import type { Account } from '../../../shared/protocol';
 import { formatPercent, formatPrice, formatSigned, useMarketPrice } from '../use-market';
 import { Icon } from './Icon';
 
@@ -12,6 +13,8 @@ interface TopBarProps {
   readonly symbol: string;
   readonly description: string;
   readonly crosshair: Crosshair | null;
+  readonly account?: Account | null;
+  readonly onTrade?: () => void;
   readonly onMarkets: () => void;
   readonly onSwipe: (step: 1 | -1) => void;
 }
@@ -29,8 +32,9 @@ const FLASH_MS = 700;
 const timeFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
 
 // The chart's own top bar, on the chart's background so the two read as one surface. A swipe
-// across it steps through the watchlist; a tap on the symbol opens the markets sheet.
-export function TopBar({ symbol, description, crosshair, onMarkets, onSwipe }: TopBarProps) {
+// across it steps through the watchlist; a tap on the symbol opens the markets sheet. With a
+// broker account signed in, the account's chip sits beside the quote and opens the Trade sheet.
+export function TopBar({ symbol, description, crosshair, account, onTrade, onMarkets, onSwipe }: TopBarProps) {
   const [swipe, setSwipe] = useState<Swipe | null>(null);
   const [arrival, setArrival] = useState<'next' | 'back' | null>(null);
   const hasSwiped = useRef(false);
@@ -71,6 +75,12 @@ export function TopBar({ symbol, description, crosshair, onMarkets, onSwipe }: T
           <small>{description || ' '}</small>
         </button>
         {crosshair ? <CrosshairReadout symbol={symbol} crosshair={crosshair} /> : <LiveQuote symbol={symbol} />}
+        {account && onTrade && (
+          <button className="account-chip tap" aria-label={`${account.company} account ${account.login}, ${account.tradeMode}. Open Trade`} onClick={onTrade}>
+            <span className="status-dot is-on" />
+            <b className="num">#{account.login}</b>
+          </button>
+        )}
       </div>
     </header>
   );

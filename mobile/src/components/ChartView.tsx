@@ -1,33 +1,33 @@
-import { MeridianChart, type MeridianTheme, type PriceStyle } from '@meridian/charts';
+import { MeridianChart, type ChartSettings, type MeridianTheme, type PriceStyle } from '@meridian/charts';
 import { useEffect, useRef, useState } from 'react';
 import type { Timeframe } from '../../../shared/protocol';
 import { toChartTimeframe } from '../../../src/lib/mt5-timeframes';
-import type { ChartLook } from '../chart-options';
 import { communityReady, isCommunityType } from '../community';
-import { feed } from '../feed';
+import { tradingProvider } from '../provider';
 import { prefs } from '../prefs';
 import { DrawLoupe } from './DrawLoupe';
 
 interface ChartViewProps {
   readonly theme: MeridianTheme;
-  readonly look: ChartLook;
+  readonly settings: ChartSettings;
   readonly symbol: string;
   readonly timeframe: Timeframe;
   readonly priceStyle: PriceStyle;
+  readonly isLive: boolean;
   readonly isPrimary?: boolean;
   readonly onChart?: (chart: MeridianChart | null) => void;
 }
 
 const HISTORY_BARS = 1000;
 
-const settingsOf = ({ isGridShown, scaleMode, ...rest }: ChartLook) => ({ ...rest, scaleMode, isVerticalGridShown: isGridShown, isHorizontalGridShown: isGridShown });
-
 const titleOf = (symbol: string, timeframe: Timeframe) => `${symbol} · ${timeframe}`;
 
 // The chart engine in a box that fills the space it is given. The top bar shows the market and
-// the bar under the crosshair, so the chart's own legend keeps only the indicators. It is made once; later changes of
-// market, theme and style are applied to it. Indicators added or removed are saved as they change.
-export function ChartView({ look, theme, symbol, timeframe, priceStyle, isPrimary = true, onChart }: ChartViewProps) {
+// the bar under the crosshair, so the chart's own legend keeps only the indicators. The chart is
+// made once and rebuilt when the broker link flips, so the data provider swaps from the public
+// feed to the account's own terminal; every other change — market, theme, style, settings — is
+// applied to the live chart. Indicators added or removed are saved as they change.
+export function ChartView({ settings, theme, symbol, timeframe, priceStyle, isLive, isPrimary = true, onChart }: ChartViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<MeridianChart | null>(null);
   const [shown, setShown] = useState<MeridianChart | null>(null);
@@ -37,7 +37,7 @@ export function ChartView({ look, theme, symbol, timeframe, priceStyle, isPrimar
     const created = new MeridianChart(box.current!, {
       symbol,
       timeframe: toChartTimeframe(timeframe),
-      provider: feed.provider,
+      provider: tradingProvider,
       theme,
       title: titleOf(symbol, timeframe),
       watermark: '',
@@ -45,7 +45,7 @@ export function ChartView({ look, theme, symbol, timeframe, priceStyle, isPrimar
       historyBars: HISTORY_BARS,
       isVolumeShown: false,
       isDrawingToolbarShown: false,
-      settings: { isTitleShown: false, isOhlcShown: false, isBarChangeShown: false, ...settingsOf(look) },
+      settings,
     });
     let isGone = false;
     let stop: () => void = () => undefined;
@@ -68,8 +68,8 @@ export function ChartView({ look, theme, symbol, timeframe, priceStyle, isPrimar
       chart.current = null;
       created.destroy();
     };
-    // Made once: the effects below apply every later change.
-  }, []);
+    // Made once per side of the broker link: the effects below apply every later change.
+  }, [isLive]);
 
   useEffect(() => {
     const title = titleOf(symbol, timeframe);
@@ -82,7 +82,7 @@ export function ChartView({ look, theme, symbol, timeframe, priceStyle, isPrimar
 
   useEffect(() => chart.current?.setPriceStyle(priceStyle), [priceStyle]);
 
-  useEffect(() => chart.current?.setSettings(settingsOf(look)), [look]);
+  useEffect(() => chart.current?.setSettings(settings), [settings]);
 
   return <div className="chart-box" ref={box}>{shown && <DrawLoupe chart={shown} />}</div>;
 }

@@ -12,18 +12,21 @@ import { chartLayouts, timeframeLabel } from '../chart-options';
 import { drawings, saveDrawings } from '../drawings';
 import { feed } from '../feed';
 import type { PriceAlert } from '../../../shared/feed-alerts';
+import type { Account } from '../../../shared/protocol';
 import type { NewsEvent } from '../../../shared/news';
 import type { Market } from '../markets';
 import { prefs, type Prefs } from '../prefs';
 import { AlertsSheet } from './AlertsSheet';
 import { BottomBar, type DockTool } from './BottomBar';
 import { CalendarSheet } from './CalendarSheet';
+import { ChartSettingsSheet } from './ChartSettingsSheet';
 import { ChartTypeSheet } from './ChartTypeSheet';
 import { ChartView } from './ChartView';
 import { DrawBar } from './DrawBar';
 import { DrawToolsSheet } from './DrawToolsSheet';
 import { FeedNotice } from './FeedNotice';
 import { FiredBanner } from './FiredBanner';
+import { mt5 } from '../host/mt5';
 import { IndicatorSheet } from './IndicatorSheet';
 import { MiniChart } from './MiniChart';
 import { MoreSheet } from './MoreSheet';
@@ -31,15 +34,18 @@ import { ReplayBar } from './ReplayBar';
 import { SymbolInfoSheet } from './SymbolInfoSheet';
 import { TimeframeSheet } from './TimeframeSheet';
 import { TopBar, type Crosshair } from './TopBar';
+import { TradeSheet } from './TradeSheet';
 
 interface ChartScreenProps {
   readonly theme: MeridianTheme;
   readonly onMarkets: () => void;
 }
 
-type ChartSheet = Exclude<DockTool, 'draw'> | 'drawTools' | 'type' | 'frames' | 'info' | null;
+type ChartSheet = Exclude<DockTool, 'draw'> | 'drawTools' | 'type' | 'frames' | 'info' | 'chartSettings' | null;
 
 const selectChart = (state: Prefs) => state;
+const selectLive = (state: { phase: string }) => state.phase === 'ready';
+const selectAccount = (state: { account: Account | null }) => state.account;
 const selectMarkets = (state: { markets: readonly Market[] }) => state.markets;
 const selectEvents = (state: { events: readonly NewsEvent[] }) => state.events;
 const selectPrices = (state: { alerts: { prices: readonly PriceAlert[] } }) => state.alerts.prices;
@@ -54,7 +60,9 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
   const [isReplaying, setIsReplaying] = useState(false);
   const [chart, setChart] = useState<MeridianChart | null>(null);
   const [crosshair, setCrosshair] = useState<Crosshair | null>(null);
-  const { symbol, layout, chartLook, timeframe, priceStyle, indicators, watchlist, pinnedFrames } = useStore(prefs, selectChart);
+  const { symbol, layout, chartSettings, timeframe, priceStyle, indicators, watchlist, pinnedFrames } = useStore(prefs, selectChart);
+  const isLive = useStore(mt5.state, selectLive);
+  const account = useStore(mt5.state, selectAccount);
   const price = useMarketPrice(symbol);
   const cellCount = chartLayouts.find((option) => option.key === layout)!.count;
   const others = watchlist.filter((name) => name !== symbol).slice(0, cellCount - 1);
@@ -132,7 +140,7 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
     prefs.set({ symbol: watchlist[next] });
   }, [symbol, watchlist]);
 
-  const activeTool = sheet === 'indicators' || sheet === 'alerts' || sheet === 'calendar' || sheet === 'more' ? sheet : null;
+  const activeTool = sheet === 'trade' || sheet === 'indicators' || sheet === 'alerts' || sheet === 'calendar' || sheet === 'more' ? sheet : null;
 
   const pickTool = (tool: DockTool) => {
     if (tool === 'draw') {
@@ -144,7 +152,7 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
 
   return (
     <main className="chart-screen">
-      <TopBar symbol={symbol} description={market?.description ?? ''} crosshair={crosshair} onMarkets={onMarkets} onSwipe={swipe} />
+      <TopBar symbol={symbol} description={market?.description ?? ''} crosshair={crosshair} account={account} onTrade={() => setSheet('trade')} onMarkets={onMarkets} onSwipe={swipe} />
       <FeedNotice />
       {sheet !== 'alerts' && <FiredBanner onOpen={() => setSheet('alerts')} />}
       {next && !isReplaying && (
@@ -156,9 +164,9 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
       )}
       <div className="chart-stage" data-layout={layout}>
         <div className="chart-cell is-primary">
-          <ChartView look={chartLook} theme={theme} symbol={symbol} timeframe={timeframe} priceStyle={priceStyle} onChart={setChart} />
+          <ChartView settings={chartSettings} theme={theme} symbol={symbol} timeframe={timeframe} priceStyle={priceStyle} isLive={isLive} onChart={setChart} />
         </div>
-        {others.map((name) => <MiniChart key={name} look={chartLook} theme={theme} symbol={name} timeframe={timeframe} priceStyle={priceStyle} />)}
+        {others.map((name) => <MiniChart key={name} settings={chartSettings} theme={theme} symbol={name} timeframe={timeframe} priceStyle={priceStyle} isLive={isLive} />)}
       </div>
       <BottomBar
         timeframe={timeframe}
@@ -179,8 +187,10 @@ export function ChartScreen({ theme, onMarkets }: ChartScreenProps) {
       {sheet === 'drawTools' && chart && <DrawToolsSheet chart={chart} onClose={closeSheet} />}
       {sheet === 'calendar' && <CalendarSheet onClose={closeSheet} />}
       {sheet === 'alerts' && <AlertsSheet symbol={symbol} onClose={closeSheet} />}
-      {sheet === 'more' && <MoreSheet error={shareError} isSharing={isSharing} onInfo={() => setSheet('info')} onShare={() => void share()} onReplay={startReplay} onClose={() => { setShareError(''); closeSheet(); }} />}
+      {sheet === 'more' && <MoreSheet error={shareError} isSharing={isSharing} onInfo={() => setSheet('info')} onChartSettings={() => setSheet('chartSettings')} onShare={() => void share()} onReplay={startReplay} onClose={() => { setShareError(''); closeSheet(); }} />}
       {sheet === 'info' && <SymbolInfoSheet symbol={symbol} onClose={closeSheet} />}
+      {sheet === 'trade' && <TradeSheet onClose={closeSheet} />}
+      {sheet === 'chartSettings' && chart && <ChartSettingsSheet chart={chart} theme={theme} onClose={closeSheet} />}
     </main>
   );
 }

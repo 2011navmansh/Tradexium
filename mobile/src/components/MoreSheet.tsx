@@ -1,5 +1,6 @@
+import type { ChartSettings } from '@meridian/charts';
 import { useStore } from '../../../src/lib/store';
-import { chartLayouts, chartToggles, scaleModes, type ChartLayout } from '../chart-options';
+import { chartLayouts, chartToggles, scaleModes, type ChartLayout, type ChartToggle } from '../chart-options';
 import { countdown } from '../calendar';
 import { prefs, type Prefs } from '../prefs';
 import { sessionStatuses, STRIP_AFTER_MS, STRIP_BEFORE_MS, type SessionStatus } from '../sessions';
@@ -12,6 +13,7 @@ interface MoreSheetProps {
   readonly error: string;
   readonly isSharing: boolean;
   readonly onInfo: () => void;
+  readonly onChartSettings: () => void;
   readonly onShare: () => void;
   readonly onClose: () => void;
   readonly onReplay: () => void;
