@@ -479,6 +479,8 @@ export class MeridianChart {
   private studies: StudyState[] = [];
   private drawingList: SerializedDrawing[] = [];
   private priceLines: MeridianPriceLine[] = [];
+  // The horizontal line the crosshair's "+" button leaves behind at the pointer's level.
+  private crosshairLinePrice: number | null = null;
   // The live ask and bid quotes the host feeds for the price lines; null until it sends one.
   private askPrice: number | null = null;
   private bidPrice: number | null = null;
@@ -1948,6 +1950,13 @@ export class MeridianChart {
     this.main.focus({ preventScroll: true });
     if (event.button !== 0) return;
     const p = this.point(event);
+    // A press on the crosshair's "+" button drops a horizontal line at the pointer's level.
+    const button = this.crosshairButtonAt(this.hover ?? p);
+    if (button && !this.tool && Math.hypot(p.x - button.x, p.y - button.y) <= 13) {
+      this.crosshairLinePrice = this.panes[0].scale.yToPrice(p.y);
+      this.invalidate();
+      return;
+    }
     this.isCtrlDown = event.ctrlKey || event.metaKey;
     this.isShiftDown = event.shiftKey;
     this.canvas.setPointerCapture(event.pointerId);
@@ -2167,6 +2176,12 @@ export class MeridianChart {
 
   private onDoubleClick = (event: MouseEvent): void => {
     const p = this.point(event);
+    // A double-click on the crosshair's horizontal line takes it away again.
+    if (this.crosshairLinePrice !== null && p.x < this.plotWidth && Math.abs(p.y - this.panes[0].scale.priceToY(this.crosshairLinePrice)) <= 8) {
+      this.crosshairLinePrice = null;
+      this.invalidate();
+      return;
+    }
     if (this.draft?.definition.anchors === 'multi') {
       const anchors = this.draft.anchors.slice(0, -1);
       if (anchors.length >= 2) this.commit(this.draft.type, anchors, true);
@@ -3617,6 +3632,7 @@ export class MeridianChart {
         }
         for (const study of this.studies) if (study.isVisible && study.paneId === pane.id) this.paintStudy(study, pane, from, to);
         this.paintPriceLines(pane);
+        if (this.crosshairLinePrice !== null) this.paintCrosshairLine(pane);
         if (hasBars) this.paintTradeMarkers(pane);
         if (settings.isBidPriceLineShown) this.paintBidPrice(pane);
         if (settings.isAskPriceLineShown) this.paintAskPrice(pane);
@@ -4248,7 +4264,7 @@ export class MeridianChart {
     const y = this.crisp(pane.scale.priceToY(price));
     ctx.strokeStyle = bidPriceLineColor ?? (bar && bar.close < bar.open ? colors.down : colors.up);
     ctx.lineWidth = bidPriceLineWidth;
-    ctx.setLineDash([bidPriceLineWidth, bidPriceLineWidth * 2]);
+    ctx.setLineDash([1, 3]);
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(this.plotWidth, y);
@@ -4265,7 +4281,7 @@ export class MeridianChart {
     const y = this.crisp(pane.scale.priceToY(price));
     ctx.strokeStyle = askPriceLineColor ?? this.theme.chart.askLine;
     ctx.lineWidth = askPriceLineWidth;
-    ctx.setLineDash([askPriceLineWidth, askPriceLineWidth * 2]);
+    ctx.setLineDash([1, 3]);
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(this.plotWidth, y);
@@ -4490,6 +4506,49 @@ export class MeridianChart {
     }
     if (pane && this.chartSettings.isPriceCrosshairLabelShown) this.priceTag(pane, this.crosshairY(hover));
     if (this.chartSettings.isTimeCrosshairLabelShown) this.timeTag(x, this.timeScale.timeAt(index));
+    // The "+" button beside the crosshair: pressing it leaves a horizontal line at its height.
+    const button = this.crosshairButtonAt(hover);
+    if (button) {
+      ctx.fillStyle = this.theme.ui.surfaceRaised;
+      ctx.beginPath();
+      ctx.arc(button.x, button.y, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = crosshair;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(button.x - 4, button.y);
+      ctx.lineTo(button.x + 4, button.y);
+      ctx.moveTo(button.x, button.y - 4);
+      ctx.lineTo(button.x, button.y + 4);
+      ctx.stroke();
+    }
+  }
+
+  // The "+" button that sits beside the crosshair; pressing it leaves a horizontal line where it
+  // lands. Null when no crosshair shows.
+  private crosshairButtonAt(hover: Pt | null): { x: number; y: number } | null {
+    if (!hover || hover.x >= this.plotWidth || hover.y >= this.height - TIME_AXIS_HEIGHT) return null;
+    if (this.tool || this.drag) return null;
+    const x = this.timeScale.indexToX(this.timeScale.slotAt(hover.x));
+    return { x: Math.max(14, Math.min(x + 18, this.plotWidth - 14)), y: hover.y };
+  }
+
+  // The horizontal line the crosshair's "+" button leaves behind, dotted like the current-price
+  // line, with its price on the axis. Double-click it to take it away again.
+  private paintCrosshairLine(pane: Pane): void {
+    const price = this.crosshairLinePrice!;
+    const ctx = this.context;
+    const y = this.crisp(pane.scale.priceToY(price));
+    ctx.strokeStyle = this.colors().crosshair;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([1, 3]);
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(this.plotWidth, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    this.axisTag(pane, price, this.axisText(pane, price), this.colors().crosshair);
   }
 
   private updateLegends(): void {
