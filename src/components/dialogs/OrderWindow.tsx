@@ -12,6 +12,7 @@ import { useWatchedSpecs } from '../../lib/watchlists';
 import { playSound } from '../../lib/sounds';
 import { useSurface } from '../ui/Surface';
 import { Glyph } from '../ui/Glyph';
+import { BrandMark } from '../onboarding/BrandMark';
 import { Segments } from '../ui/Segments';
 import { Switch } from '../ui/Controls';
 import { NudgeButton, ResultView } from './TicketParts';
@@ -269,7 +270,7 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
   const header = (
     <div className="ow-head" onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
       <div className="ticket-head-main">
-        <span className="ticket-logo" aria-hidden>T</span>
+        <BrandMark size={26} />
         <label className="ticket-symbol">
           <span className="sr-only">Instrument</span>
           <select className="plain" value={draft.symbol} onChange={(event) => pickSymbol(event.target.value)}>
@@ -285,7 +286,7 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
       </div>
       <div className="ow-head-btns">
         <button type="button" className="tbtn tap icon-button" onClick={toggleMax} aria-label={isMax ? 'Restore the window' : 'Expand the window'} title={isMax ? 'Restore' : 'Expand'}><Glyph name={isMax ? 'restore' : 'maximise'} /></button>
-        <button type="button" className="kbd plain" onClick={closeDialog} aria-label="Close the order window" title="Close (Esc)">Esc</button>
+        <button type="button" className="tbtn tap icon-button" onClick={closeDialog} aria-label="Close the order window" title="Close"><Glyph name="close" size={14} /></button>
       </div>
     </div>
   );
@@ -314,7 +315,11 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
             </div>
 
             <div className="tw-pad">
-              <Segments label="Order type" value={draft.kind} options={kindTabs} onChange={(kind) => setKind(kind as OrderKind)} />
+              <div className="tw-kinds" role="tablist" aria-label="Order type">
+                {kindTabs.map((tab) => (
+                  <button key={tab.key} type="button" role="tab" aria-selected={draft.kind === tab.key} className={`tw-kind tap${draft.kind === tab.key ? ' is-on' : ''}`} onClick={() => setKind(tab.key as OrderKind)}>{tab.label}</button>
+                ))}
+              </div>
 
               {/* Price for a limit or stop, and the stop-limit's extra leg. */}
               <div className="ow-card tw-fields">
