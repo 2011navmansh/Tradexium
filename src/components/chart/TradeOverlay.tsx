@@ -252,6 +252,12 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     moneyAt: positionMoney(position),
     // While the order window composes a new trade, the old levels stay on show but locked.
     onNudge: isOrderWindowOpen ? undefined : (value) => { modifyPosition(position, kind, value).onDrop?.(value); },
+    // The pill's × clears the stop loss of a running trade without touching its take profit.
+    onClose: canTrade && !isOrderWindowOpen && kind === 'sl' && position.sl > 0 ? () => {
+      playSound('click');
+      void venue.sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: 0, tp: position.tp }).then((result) => log(`#${position.ticket} stop loss removed: ${result.isSuccess ? 'done' : result.comment}`, 'Trades'));
+    } : undefined,
+    closeLabel: 'Remove stop loss',
     onDrop: isOrderWindowOpen ? undefined : (value) => sendLevel(`pos-${position.ticket}-${kind}`, value, validateDrag({ kind, side: position.side, price: value, reference: quoteFor(position.side) }), async (next) => {
       playSound('click');
       const result = await venue.sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: kind === 'sl' ? next : position.sl, tp: kind === 'tp' ? next : position.tp });
@@ -301,6 +307,12 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       label: kind === 'price' ? `${isBacktesting ? 'SIM ' : ''}${definition.label} ${formatVolume(order.volume)}` : kind === 'sl' ? 'Stop loss' : 'Take profit',
       title: `${isBacktesting ? 'Simulated backtest order' : 'Order'} #${order.ticket}`,
       moneyAt: kind === 'price' || moneyPerUnit === null ? undefined : (value) => moneyAt(side, order.priceOpen, order.volume, value, moneyPerUnit),
+      // The pill's × clears the stop loss of a pending order without touching its price or target.
+      onClose: canTrade && !isOrderWindowOpen && kind === 'sl' && order.sl > 0 ? () => {
+        playSound('click');
+        void venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: order.priceOpen, sl: 0, tp: order.tp, expiration: order.expiration }).then((result) => log(`Order #${order.ticket} stop loss removed: ${result.isSuccess ? 'done' : result.comment}`, 'Trades'));
+      } : undefined,
+      closeLabel: 'Remove stop loss',
       ghosts: kind === 'price' && canTrade && !isOrderWindowOpen ? (['sl', 'tp'] as const).filter((level) => level === 'sl' ? !order.sl : !order.tp).map((level) => ({ kind: level, line: modifyOrder(order, level) })) : undefined,
       onNudge: isOrderWindowOpen ? undefined : kind === 'price'
         ? (value) => { void venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: value, sl: order.sl, tp: order.tp, expiration: order.expiration }).then((result) => log(`Order #${order.ticket} price to ${formatPrice(value, digits)}: ${result.isSuccess ? 'done' : result.comment}`, 'Trades')); }
