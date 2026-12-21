@@ -219,7 +219,11 @@
 
 /* The loading veil: the word "Loading" in the theme's accent, each letter riding a soft wave
    while three dots blink after it, over an indeterminate bar sliding beneath. */
-.chart-loading { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: none; }
+/* The veil centres on the plot, not on the window: the left padding clears the glass panel and
+   the drawing rail over the chart, the right padding the price axis, so the word sits in the
+   middle of the candles. */
+.chart-loading { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding-left: var(--under); padding-right: 64px; pointer-events: none; }
+.chart-cell.is-left .chart-loading { padding-left: calc(var(--under) + var(--rail-inset, 0px)); }
 .chart-loading-word { display: flex; font-family: var(--font-inter); font-size: clamp(26px, 4.2vw, 46px); font-weight: 650; letter-spacing: 0.02em; filter: drop-shadow(0 0 6px var(--accent-soft)) drop-shadow(0 0 18px var(--accent-soft)); }
 .chart-loading-word span { display: inline-block; background: linear-gradient(160deg, var(--accent), var(--accent-ink) 55%, var(--up)); -webkit-background-clip: text; background-clip: text; color: transparent; animation: chart-loading-wave 1.9s ease-in-out infinite; }
 .chart-loading-word .chart-loading-dot { animation-name: chart-loading-blink; }
