@@ -29,8 +29,9 @@
 @keyframes rule-in { from { scale: 0.35 1; } }
 @keyframes label-in { from { opacity: 0; } }
 
-/* The tag: a small glass pill at the right edge, a dot in the line's colour, the name, then the
-   figure. It never hides the price it names. */
+/* The tag: one TradingView-style pill per line — a round dot in the line's colour, the name,
+   the figure, then the plus and minus buttons inside the pill. Solid charcoal in both themes,
+   like TradingView's own order labels. */
 .overlay-label {
   position: absolute;
   /* A gap from the plot's right edge: the price scale's "+" badge sits there at the crosshair's
@@ -38,16 +39,16 @@
   right: 44px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  height: 22px;
+  gap: 6px;
+  height: 24px;
   margin: 0;
-  padding: 0 9px;
+  padding: 0 4px 0 10px;
   border: 0;
-  border-radius: calc(11px * var(--rs));
-  background: var(--glass);
+  border-radius: calc(12px * var(--rs));
+  background: rgba(26, 28, 35, 0.95);
   backdrop-filter: var(--glass-filter-s);
-  box-shadow: var(--glass-edge-s);
-  color: var(--label);
+  box-shadow: 0 2px 10px rgba(8, 10, 16, 0.28);
+  color: #f4f5f8;
   font-size: 11.5px;
   font-weight: 600;
   letter-spacing: 0;
@@ -56,20 +57,20 @@
   white-space: nowrap;
 }
 
-[data-glass="solid"] .overlay-label { background: var(--solid); backdrop-filter: none; }
-.overlay-label::before { content: ""; width: 6px; height: 6px; flex: none; border-radius: 3px; background: var(--line); }
-.overlay-label > b { padding: 0; border-radius: 0; background: none; font-weight: 600; color: var(--label2); }
-.overlay-label > b.is-up { color: var(--up-t); }
-.overlay-label > b.is-down { color: var(--down-t); }
-.overlay-price { opacity: 1; font-weight: 500; color: var(--label2); }
-.overlay-tag { font-weight: 600; color: var(--accent-ink); opacity: 1; }
+[data-glass="solid"] .overlay-label { background: rgb(26 28 35 / 1); backdrop-filter: none; }
+.overlay-label::before { content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--line); }
+.overlay-label > b { padding: 0; border-radius: 0; background: none; font-weight: 600; color: #f4f5f8; }
+.overlay-label > b.is-up { color: #3ddc97; }
+.overlay-label > b.is-down { color: #ff7b81; }
+.overlay-price { opacity: 1; font-weight: 500; color: rgba(244, 245, 248, 0.72); }
+.overlay-tag { font-weight: 600; color: #8ab8ff; opacity: 1; }
 
 .overlay-line.is-plan .overlay-label {
   right: auto;
   left: 8px;
   border: 0;
-  background: var(--glass);
-  color: var(--label);
+  background: rgba(26, 28, 35, 0.95);
+  color: #f4f5f8;
 }
 
 .overlay-ghost {
@@ -78,19 +79,20 @@
   padding: 0 7px;
   border: 0;
   border-radius: calc(9px * var(--rs));
-  background: var(--fill);
+  background: rgba(255, 255, 255, 0.12);
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--label2);
+  color: #f4f5f8;
 }
 
-.overlay-ghost.is-tp:hover { background: var(--up-soft); color: var(--up-t); }
-.overlay-ghost.is-sl:hover { background: var(--down-soft); color: var(--down-t); }
+.overlay-ghost.is-tp:hover { background: rgba(61, 220, 151, 0.28); color: #7ee2b0; }
+.overlay-ghost.is-sl:hover { background: rgba(255, 123, 129, 0.28); color: #ff9ba0; }
 
-/* The label's plus and minus walk the level in real time; they sit small inside the 22px pill. */
+/* The label's plus and minus walk the level in real time; round buttons inside the pill, as in
+   TradingView's order label. */
 .overlay-nudges { display: inline-flex; align-items: center; gap: 3px; }
-.overlay-line .nudge { width: 16px; height: 16px; border-radius: calc(8px * var(--rs)); background: var(--fill); color: var(--label2); }
-.overlay-line .nudge:hover { background: var(--card-hi); color: var(--label); }
+.overlay-line .nudge { width: 18px; height: 18px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); color: #f4f5f8; }
+.overlay-line .nudge:hover { background: rgba(255, 255, 255, 0.26); color: #ffffff; }
 
 .overlay-close {
   width: 18px;
@@ -99,14 +101,14 @@
   margin-right: -4px;
   padding: 0;
   border: 0;
-  border-radius: 9px;
+  border-radius: 50%;
   background: none;
-  color: var(--label2);
+  color: rgba(244, 245, 248, 0.72);
 }
 
-.overlay-close:hover { background: var(--card-hi); color: var(--label); }
+.overlay-close:hover { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
 .overlay-actions { display: inline-flex; align-items: center; gap: var(--space-4); }
-.overlay-actions button { min-height: 18px; height: 18px; padding: 0 var(--space-8); border-radius: calc(9px * var(--rs)); background: var(--fill); font-size: 11px; font-weight: 600; }
+.overlay-actions button { min-height: 18px; height: 18px; padding: 0 var(--space-8); border-radius: calc(9px * var(--rs)); background: rgba(255, 255, 255, 0.14); color: #f4f5f8; font-size: 11px; font-weight: 600; }
 .overlay-actions button:first-child { background: var(--accent); color: var(--on-accent); }
 .overlay-actions em { font-style: normal; color: var(--orange-t); }
 
