@@ -13,10 +13,13 @@ const css = `
 .mc-rail-spacer { flex: 1; }
 .mc-cell { position: relative; flex: none; }
 .mc-rail > .mc-btn { flex: none; }
-.mc-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--mc-radius-control); background: transparent; color: var(--mc-icon); cursor: pointer; box-shadow: none; min-height: 0; }
+.mc-btn { position: relative; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--mc-radius-control); background: transparent; color: var(--mc-icon); cursor: pointer; box-shadow: none; min-height: 0; }
 .mc-btn:hover { background: var(--mc-hover); color: var(--mc-text); }
 .mc-btn.is-active { color: var(--mc-accent-ink); background: var(--mc-card-hi); }
-.mc-btn svg { display: block; }
+.mc-btn svg { display: block; margin: auto; }
+/* The TradingView-style label pill that floats beside a button while the pointer rests on it. */
+.mc-btn[data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%) translateX(-4px); padding: 5px 9px; border-radius: 6px; background: #1e222d; color: #d1d4dc; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity 0.12s ease-out, transform 0.12s ease-out; z-index: 40; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+.mc-btn[data-tip]:hover::after { opacity: 1; transform: translateY(-50%) translateX(0); }
 .mc-arrow { position: absolute; right: -2px; top: 50%; width: 12px; height: 24px; margin-top: -12px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 3px; background: transparent; color: var(--mc-icon); cursor: pointer; opacity: 0.55; box-shadow: none; min-height: 0; }
 .mc-cell:hover .mc-arrow, .mc-arrow.is-open, .mc-arrow:focus-visible { opacity: 1; }
 .mc-arrow:hover, .mc-arrow.is-open { background: var(--mc-hover); color: var(--mc-text); }

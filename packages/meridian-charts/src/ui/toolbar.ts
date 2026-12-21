@@ -113,6 +113,7 @@ export class DrawingToolbar {
     const button = element('button', `mc-btn${isActive ? ' is-active' : ''}`, parent);
     button.type = 'button';
     button.title = title;
+    button.dataset.tip = title;
     button.setAttribute('aria-label', title);
     button.setAttribute('aria-pressed', String(isActive));
     button.innerHTML = iconSvg(icon);
@@ -128,7 +129,7 @@ export class DrawingToolbar {
     arrow.type = 'button';
     arrow.setAttribute('aria-label', `${title}: more`);
     arrow.setAttribute('aria-haspopup', 'menu');
-    arrow.innerHTML = iconSvg('chevron-right', 10);
+    arrow.innerHTML = iconSvg('chevron-right', 12);
     const open = () => {
       this.closeFlyout();
       this.openArrow = arrow;
