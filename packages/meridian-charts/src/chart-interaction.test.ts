@@ -222,3 +222,67 @@ test('a symbol or timeframe change sends the price scale back to auto-fit', asyn
     dom.window.close();
   }
 });
+
+test('a draggable price line is grabbed by holding it, and its drop is heard by the host', async () => {
+  const { window, dom } = setup();
+  const drops: [string, number][] = [];
+  const provider = {
+    getBars: async (_symbol: string, _timeframe: string, range: { limit: number }) =>
+      Array.from({ length: Math.min(range.limit, 300) }, (_, index) => ({
+        time: Date.UTC(2026, 0, 1) + index * 86_400_000,
+        open: 100 + index * 0.2,
+        high: 102 + index * 0.2,
+        low: 98 + index * 0.2,
+        close: 101 + index * 0.2,
+        volume: 1000,
+      })),
+  };
+  const host = window.document.getElementById('host')!;
+  const chart = new MeridianChart(host, {
+    symbol: 'TEST',
+    timeframe: '1D',
+    provider,
+    theme: meridianDark,
+    historyBars: 200,
+    onPriceLineDragEnd: (id, price) => { drops.push([id, price]); },
+  });
+  try {
+    await wait(120);
+    const chart_ = chart as unknown as Record<string, never> as {
+      priceLines: { id: string; price: number; isDraggable?: boolean }[];
+      panes: { scale: { priceToY: (price: number) => number; yToPrice: (y: number) => number } }[];
+    };
+    chart.setPriceLines([{ id: 'alert-1', price: 130, color: '#ff9800', style: 'dashed', label: 'Alert', isDraggable: true }]);
+    const canvas = host.querySelector('canvas')!;
+    const y = chart_.panes[0].scale.priceToY(130);
+    const fire = (type: string, x: number, at: number) => {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: at }) as MouseEvent & Record<string, unknown>;
+      event.pointerType = 'mouse';
+      event.pointerId = 1;
+      return event;
+    };
+
+    // Hovering over the line shows the up-down cursor.
+    canvas.dispatchEvent(fire('pointermove', 400, y));
+    assert.equal(canvas.style.cursor, 'ns-resize', 'the line shows the up-down cursor');
+
+    // Hold and drag up: the price preview follows, and the drop is reported to the host.
+    canvas.dispatchEvent(fire('pointerdown', 400, y));
+    canvas.dispatchEvent(fire('pointermove', 400, y - 50));
+    canvas.dispatchEvent(fire('pointerup', 400, y - 50));
+    assert.equal(drops.length, 1, 'the host hears of the drop');
+    const [id, price] = drops[0]!;
+    assert.equal(id, 'alert-1', 'the dropped line is the alert');
+    assert.ok(price > 130, 'dragging up raised the price');
+    // The committed line has not moved until the host confirms it.
+    assert.equal(chart_.priceLines[0]!.price, 130, 'the set line waits for the host');
+
+    // A click without moving does not open the confirmation.
+    drops.length = 0;
+    canvas.dispatchEvent(fire('pointerdown', 400, y));
+    canvas.dispatchEvent(fire('pointerup', 400, y));
+    assert.equal(drops.length, 0, 'a still click does not edit the alert');
+  } finally {
+    dom.window.close();
+  }
+});

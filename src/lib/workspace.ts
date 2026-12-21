@@ -169,6 +169,8 @@ export type Dialog =
   | { kind: 'specification'; symbol: string }
   | { kind: 'objects'; chartId: string }
   | { kind: 'alerts' }
+  // An alert's chart line was dragged to a new price; the dialog confirms or gives the move back.
+  | { kind: 'alertEdit'; id: string; price: number }
   | { kind: 'calendar' }
   | { kind: 'profile' }
   | { kind: 'template'; chartId: string }

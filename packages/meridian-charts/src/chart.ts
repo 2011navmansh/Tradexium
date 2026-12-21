@@ -55,6 +55,10 @@ export interface MeridianChartOptions {
   // Actions for the price scale's "+" button menu, at the crosshair's price. The host places its
   // own alerts and orders; 'draw-line' is drawn by the chart itself either way.
   onScalePriceAction?(action: ScalePriceAction, price: number): void;
+  // Heard when a drag of a draggable price line ends (the pointer lifts), with the line's id and
+  // the price it landed on. The host confirms the move or gives it back; until then the line
+  // stays where it was set.
+  onPriceLineDragEnd?(id: string, price: number): void;
 }
 
 // What the price scale's "+" button can do at a price: the chart's own line, or the host's alert
@@ -68,6 +72,9 @@ export interface MeridianPriceLine {
   style?: 'solid' | 'dashed' | 'dotted';
   // Shown on the line at the left of the plot, for example "Alert" or "TP".
   label?: string;
+  // Held and dragged up or down to move the line's price; the host hears of the drop through
+  // `onPriceLineDragEnd` and confirms or gives the move back.
+  isDraggable?: boolean;
 }
 
 // A trade the host shows on the chart: an arrow on the bar it opened in and, once closed, a cross
@@ -338,6 +345,7 @@ type Drag =
   | { kind: 'anchor'; id: string; index: number }
   | { kind: 'place'; startX: number; startY: number; hasMoved: boolean }
   | { kind: 'freehand' }
+  | { kind: 'price-line'; id: string; pane: Pane; price: number; startY: number; hasMoved: boolean }
   | { kind: 'zoom'; start: Pt; current: Pt };
 
 // The drawing under the pointer, and which of its handles when on one.
@@ -525,6 +533,8 @@ export class MeridianChart {
   private scaleZoomPane: Pane | null = null;
   // The host's handler for the scale's "+" menu, if it gave one.
   private scalePriceAction: ((action: ScalePriceAction, price: number) => void) | null;
+  // The host's handler for the end of a draggable price line drag, if it gave one.
+  private priceLineDragEnd: ((id: string, price: number) => void) | null;
   private isCtrlDown = false;
   private isShiftDown = false;
   private width = 0;
@@ -612,6 +622,7 @@ export class MeridianChart {
     this.watermark = options.watermark ?? null;
     this.drawingTemplates = options.drawingTemplates ?? null;
     this.scalePriceAction = options.onScalePriceAction ?? null;
+    this.priceLineDragEnd = options.onPriceLineDragEnd ?? null;
 
     this.root = element('div', 'mc-root', container);
     this.root.dataset.meridianChart = this.id;
@@ -1999,6 +2010,15 @@ export class MeridianChart {
       this.openScalePriceMenu(this.panes[0].scale.yToPrice(button.y), p);
       return;
     }
+    // A press on a draggable price line (an alert, say) grabs it: dragging up or down moves the
+    // price, and the host hears of the drop when the pointer lifts.
+    const line = this.draggablePriceLineAt(p);
+    if (line) {
+      this.canvas.setPointerCapture(event.pointerId);
+      this.drag = { kind: 'price-line', id: line.id, pane: this.paneAt(p.y) ?? this.panes[0], price: line.price, startY: p.y, hasMoved: false };
+      this.canvas.style.cursor = 'ns-resize';
+      return;
+    }
     // In cursor mode a press simply moves the staying crosshair to the pointer.
     if (this.isCrosshairMode) {
       this.crosshairPoint = p;
@@ -2118,6 +2138,10 @@ export class MeridianChart {
       this.zoomToBox(drag.start, drag.current);
     } else if (drag.kind === 'select-box') {
       this.selectInBox(drag.start, drag.current);
+    } else if (drag.kind === 'price-line') {
+      // The host confirms the dragged price through its dialog; until it answers, the line stays
+      // where the host set it.
+      if (drag.hasMoved) this.priceLineDragEnd?.(drag.id, drag.price);
     } else if (drag.kind === 'pan' && event.type === 'pointerup' && !this.tool && !this.draft) {
       this.emitTimeClick(p);
       this.glide(drag.trail, event.timeStamp);
@@ -2695,6 +2719,13 @@ export class MeridianChart {
     }
   }
 
+  // The draggable price line under the pointer — within a few pixels of the line in the pane the
+  // pointer is over — or null.
+  private draggablePriceLineAt(p: Pt): MeridianPriceLine | null {
+    const pane = this.paneAt(p.y) ?? this.panes[0];
+    return this.priceLines.find((line) => line.isDraggable && Math.abs(pane.scale.priceToY(line.price) - p.y) <= HIT_TOLERANCE + 1) ?? null;
+  }
+
   private updateHoverCursor(p: Pt): void {
     if (this.tool) return;
     this.hovered = null;
@@ -2704,6 +2735,8 @@ export class MeridianChart {
     const button = this.scaleButtonAt(this.hover);
     if (button && Math.hypot(p.x - button.x, p.y - button.y) <= 14) { this.canvas.style.cursor = 'pointer'; return; }
     if (this.panes.some((pane, index) => index > 0 && Math.abs(p.y - pane.top) <= 3)) { this.canvas.style.cursor = 'row-resize'; return; }
+    // A draggable price line (an alert, say) shows the up-down cursor.
+    if (this.draggablePriceLineAt(p)) { this.canvas.style.cursor = 'ns-resize'; return; }
     const target = this.cursorMode === 'eraser' || this.paneAt(p.y) !== this.panes[0] ? null : this.hoverTarget(p);
     this.hovered = target;
     const drawing = target && this.drawingList.find((candidate) => candidate.id === target.id);
@@ -2806,6 +2839,16 @@ export class MeridianChart {
       case 'select-box':
         drag.current = { x: Math.max(0, Math.min(this.plotWidth, p.x)), y: Math.max(this.panes[0].top, Math.min(this.panes[0].top + this.panes[0].height, p.y)) };
         break;
+      case 'price-line': {
+        // The line follows the pointer's price; a drag shorter than a few pixels is a click, not
+        // a move, and leaves `hasMoved` false.
+        const price = drag.pane.scale.yToPrice(p.y);
+        if (!Number.isFinite(price) || price <= 0) break;
+        if (!drag.hasMoved && Math.abs(p.y - drag.startY) > 2) drag.hasMoved = true;
+        drag.price = price;
+        this.invalidate();
+        break;
+      }
       case 'anchor': {
         const drawing = this.drawingList.find((candidate) => candidate.id === drag.id);
         const definition = drawing && toolDefinitions.get(drawing.type);
@@ -4236,8 +4279,10 @@ export class MeridianChart {
 
   private paintPriceLines(pane: Pane): void {
     const ctx = this.context;
+    const drag = this.drag?.kind === 'price-line' ? this.drag : null;
     for (const line of this.priceLines) {
-      const y = this.crisp(pane.scale.priceToY(line.price));
+      const price = drag && drag.id === line.id ? drag.price : line.price;
+      const y = this.crisp(pane.scale.priceToY(price));
       ctx.strokeStyle = line.color;
       ctx.lineWidth = 1;
       ctx.setLineDash(dashOf(line.style));
@@ -4398,7 +4443,11 @@ export class MeridianChart {
   private paintAxisTags(): void {
     const pane = this.panes[0];
     const settings = this.chartSettings;
-    for (const line of this.priceLines) this.axisTag(pane, line.price, this.axisText(pane, line.price), line.color);
+    const lineDrag = this.drag?.kind === 'price-line' ? this.drag : null;
+    for (const line of this.priceLines) {
+      const price = lineDrag && lineDrag.id === line.id ? lineDrag.price : line.price;
+      this.axisTag(pane, price, this.axisText(pane, price), line.color);
+    }
     for (const study of this.studies) {
       if (!settings.isStudyLabelsShown || !study.isVisible || !study.output) continue;
       const target = this.panes.find((candidate) => candidate.id === study.paneId);

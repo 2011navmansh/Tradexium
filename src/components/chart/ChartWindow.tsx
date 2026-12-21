@@ -20,7 +20,7 @@ import { drawingsForSymbol, setSymbolDrawings, symbolDrawings } from '../../lib/
 import { getTheme } from '@meridian/charts/themes';
 import { applySurface, chartTheme, clearSurface, themeStore } from '../../lib/theme';
 import { importedThemes } from '../../lib/custom-themes';
-import { focusChart, isSyncedDrawings, layoutDrawings, setLayoutDrawings, updateChart, workspace, type ChartConfig } from '../../lib/workspace';
+import { focusChart, isSyncedDrawings, layoutDrawings, openDialog, setLayoutDrawings, updateChart, workspace, type ChartConfig } from '../../lib/workspace';
 import { addAlert, chartMenu, liteChartMenu } from '../../lib/chart-menu';
 import { newOrder } from '../../lib/commands';
 import { openContextMenu } from '../../lib/context-menu';
@@ -166,6 +166,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
         if (action === 'alert') addAlert(current.symbol, price, symbolDigits(current.symbol));
         else if (action !== 'draw-line') newOrder(current.symbol);
       },
+      // An alert line held and dragged up or down edits its price; the dialog confirms the move.
+      onPriceLineDragEnd: (lineId, linePrice) => openDialog({ kind: 'alertEdit', id: lineId.replace(/^alert-/, ''), price: linePrice }),
     });
     let isApplying = true;
     // A remount (layout change, maximizing) destroys this engine while its restore below may still
@@ -341,7 +343,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   useEffect(() => instance?.setClockOffset(clockOffsetMs), [instance, clockOffsetMs]);
   const alerts = useStore(priceAlerts, (state) => state.alerts.filter((alert) => alert.symbol === chart.symbol && alert.profileId === profileId && alert.isEnabled && alert.triggeredAt === null));
   useEffect(() => {
-    const lines: MeridianPriceLine[] = alerts.map((alert) => ({ id: `alert-${alert.id}`, price: alert.price, color: theme.ui.warn, style: 'dashed', label: 'Alert' }));
+    // Alert lines are draggable: holding one and moving the mouse up or down edits its price.
+    const lines: MeridianPriceLine[] = alerts.map((alert) => ({ id: `alert-${alert.id}`, price: alert.price, color: theme.ui.warn, style: 'dashed', label: 'Alert', isDraggable: true }));
     instance?.setPriceLines(lines);
   }, [instance, theme, alerts]);
   // The ask and bid price lines follow the live quotes. A replay or backtest has no live quote, so
