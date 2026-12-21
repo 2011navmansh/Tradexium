@@ -64,8 +64,8 @@
   padding: 0 10px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--line) 10%, var(--surface));
-  color: var(--line-text);
+  background: color-mix(in srgb, var(--line) 6%, var(--surface-raised));
+  color: var(--label);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
 }
 
@@ -73,10 +73,10 @@
 .overlay-grip circle { fill: currentColor; }
 .overlay-side { padding: 2px 10px; border-radius: 7px; background: var(--buy); color: var(--buy-text); font-weight: 700; }
 .overlay-side.is-sell { background: var(--sell); color: var(--sell-text); }
-.overlay-chip > b { padding: 0; border-radius: 0; background: none; font-weight: 600; color: var(--line-text); }
+.overlay-chip > b { padding: 0; border-radius: 0; background: none; font-weight: 600; color: var(--label); }
 .overlay-chip > b.is-up { color: var(--up-t); }
 .overlay-chip > b.is-down { color: var(--down-t); }
-.overlay-price { opacity: 1; font-weight: 500; color: var(--line-text); }
+.overlay-price { opacity: 1; font-weight: 500; color: var(--label2); }
 .overlay-tag { font-weight: 600; color: var(--accent-ink); opacity: 1; }
 
 .overlay-line.is-plan .overlay-label {
@@ -90,10 +90,10 @@
   padding: 0 7px;
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: color-mix(in srgb, var(--line) 8%, var(--surface));
+  background: var(--surface-raised);
   font-size: 10.5px;
   font-weight: 700;
-  color: var(--line-text);
+  color: var(--label);
 }
 
 .overlay-ghost.is-tp:hover { background: var(--up-soft); color: var(--up-t); }
@@ -101,8 +101,8 @@
 
 /* The minus and plus walk the level in real time; round outline buttons in the line's colour. */
 .overlay-nudges { display: inline-flex; align-items: center; gap: 3px; }
-.overlay-line .nudge { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: color-mix(in srgb, var(--line) 8%, var(--surface)); color: var(--line-text); }
-.overlay-line .nudge:hover { background: color-mix(in srgb, var(--line) 20%, var(--surface)); color: var(--line-text); }
+.overlay-line .nudge { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-raised); color: var(--label); }
+.overlay-line .nudge:hover { background: var(--card-hi); color: var(--label); }
 
 .overlay-close {
   width: 18px;
@@ -113,12 +113,12 @@
   border: 0;
   border-radius: 50%;
   background: none;
-  color: var(--line-text);
+  color: var(--label2);
 }
 
-.overlay-close:hover { background: color-mix(in srgb, var(--line) 20%, var(--surface)); color: var(--line-text); }
+.overlay-close:hover { background: var(--card-hi); color: var(--label); }
 .overlay-actions { display: inline-flex; align-items: center; gap: var(--space-4); }
-.overlay-actions button { min-height: 18px; height: 18px; padding: 0 var(--space-8); border: 1px solid var(--line); border-radius: 9px; background: color-mix(in srgb, var(--line) 10%, var(--surface)); color: var(--line-text); font-size: 11px; font-weight: 600; }
+.overlay-actions button { min-height: 18px; height: 18px; padding: 0 var(--space-8); border: 1px solid var(--line); border-radius: 9px; background: var(--surface-raised); color: var(--label); font-size: 11px; font-weight: 600; }
 .overlay-actions button:first-child { background: var(--accent); color: var(--on-accent); }
 .overlay-actions em { font-style: normal; color: var(--orange-t); }
 
