@@ -2,6 +2,7 @@ import type { RiskOrderRequest, RiskPreferences } from '../../shared/automation'
 import type { OrderTypeKey } from '../../shared/protocol';
 import { distanceUnits, floorToStep, type DistanceUnit, type VolumeLimits } from '../../shared/risk';
 import { pipFactor } from '../../shared/valuation';
+import { formatPrice } from './format';
 import { Store } from './store';
 
 export const assistantTabs = [
@@ -112,8 +113,9 @@ assistantPreferences.subscribe(() => {
   catch { /* preferences are a convenience */ }
 });
 
-// The pending entry price, shared by the panel and the chart's plan lines; not saved.
-export const assistantEntry = new Store<{ price: number }>({ price: 0 });
+// The pending entry price, shared by the panel and the chart's plan lines; not saved. It keeps the
+// symbol it was set for, so switching charts never prices the new symbol at the old symbol's price.
+export const assistantEntry = new Store<{ price: number; symbol: string }>({ price: 0, symbol: '' });
 
 // The plan the charts of `symbol` draw while the Trade tab is open, from the risk preview.
 export interface AssistantPlan {
@@ -134,8 +136,41 @@ export function parseTargets(text: string): number[] {
   return text.split(',').map((item) => Number(item.trim())).filter((value) => Number.isFinite(value) && value > 0).slice(0, 5);
 }
 
+// What is wrong with the targets text, or null when every entry in it can be used. Empty text means
+// no take profit, which is allowed.
+export function targetProblem(text: string): string | null {
+  const parts = text.split(',').map((part) => part.trim()).filter(Boolean);
+  if (!parts.length) return null;
+  if (parts.length > 5) return 'Use up to five targets, such as 1, 2, 3.';
+  if (parts.some((part) => !(Number(part) > 0) || !Number.isFinite(Number(part)))) return 'Targets must be positive R multiples, such as 1, 2, 3.';
+  return null;
+}
+
 export function orderTypeFor(side: 'buy' | 'sell', entry: EntryKind): OrderTypeKey {
   return `${side}${entryKinds.find((kind) => kind.key === entry)!.suffix}` as OrderTypeKey;
+}
+
+export interface AssistantQuote {
+  readonly bid: number;
+  readonly ask: number;
+}
+
+// Why a pending side cannot be placed at this price, or null when the broker would take it. A
+// limit sits on the far side of the book and a stop on the near side: a buy limit belongs below
+// the ask, a sell limit above the bid, a buy stop above the ask and a sell stop below the bid.
+export function pendingProblem(side: 'buy' | 'sell', entry: EntryKind, price: number, quote: AssistantQuote | undefined, digits: number): string | null {
+  if (entry === 'market') return null;
+  if (!(price > 0)) return 'Enter an entry price.';
+  if (!quote || !(quote.bid > 0) || !(quote.ask > 0)) return 'Waiting for a live quote.';
+  const isBuy = side === 'buy';
+  if (entry === 'limit') {
+    if (isBuy && price >= quote.ask) return `A buy limit must be below the ask (${formatPrice(quote.ask, digits)}).`;
+    if (!isBuy && price <= quote.bid) return `A sell limit must be above the bid (${formatPrice(quote.bid, digits)}).`;
+    return null;
+  }
+  if (isBuy && price <= quote.ask) return `A buy stop must be above the ask (${formatPrice(quote.ask, digits)}).`;
+  if (!isBuy && price >= quote.bid) return `A sell stop must be below the bid (${formatPrice(quote.bid, digits)}).`;
+  return null;
 }
 
 interface AssistantOrder {

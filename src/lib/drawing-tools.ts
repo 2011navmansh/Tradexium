@@ -13,7 +13,8 @@ export interface DrawingToolsState extends MeridianDrawingTools {
   readonly favorites: readonly string[];
 }
 
-const STORAGE_KEY = 'tradexium.drawing-tools.v1';
+// v2: the saved stay-mode flag from v1 defaulted off, which dropped the tool after every drawing.
+const STORAGE_KEY = 'tradexium.drawing-tools.v2';
 
 const engines = new Set<MeridianChart>();
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { assistantRequest, defaultAssistantPreferences, orderTypeFor, parseTargets, partialVolume, restoreAssistantPreferences, stopForPrice, targetsForPrice } from './trade-assistant';
+import { assistantRequest, defaultAssistantPreferences, orderTypeFor, parseTargets, partialVolume, pendingProblem, restoreAssistantPreferences, stopForPrice, targetProblem, targetsForPrice } from './trade-assistant';
 
 const risk = { mode: 'percentEquity', value: 1, commissionPerLot: 0 } as const;
 
@@ -31,6 +31,29 @@ test('pending entries use the entry price, and no stop means no targets', () => 
 test('targets keep at most five positive multiples', () => {
   assert.deepEqual(parseTargets('1,2,3,4,5,6'), [1, 2, 3, 4, 5]);
   assert.deepEqual(parseTargets(''), []);
+});
+
+test('targets text is checked before it is used', () => {
+  assert.equal(targetProblem(''), null);
+  assert.equal(targetProblem('1, 2.5, 3'), null);
+  assert.match(targetProblem('1, x')!, /positive R multiples/);
+  assert.match(targetProblem('1, -2')!, /positive R multiples/);
+  assert.match(targetProblem('1, 2, 3, 4, 5, 6')!, /up to five/);
+});
+
+test('a pending side is only offered where the broker would take its price', () => {
+  const quote = { bid: 100.1, ask: 100.2 };
+  assert.equal(pendingProblem('buy', 'limit', 100, quote, 2), null);
+  assert.match(pendingProblem('buy', 'limit', 100.3, quote, 2)!, /below the ask \(100\.20\)/);
+  assert.equal(pendingProblem('sell', 'limit', 100.5, quote, 2), null);
+  assert.match(pendingProblem('sell', 'limit', 100.1, quote, 2)!, /above the bid/);
+  assert.equal(pendingProblem('buy', 'stop', 100.5, quote, 2), null);
+  assert.match(pendingProblem('buy', 'stop', 100.2, quote, 2)!, /above the ask/);
+  assert.equal(pendingProblem('sell', 'stop', 99.5, quote, 2), null);
+  assert.match(pendingProblem('sell', 'stop', 100.1, quote, 2)!, /below the bid/);
+  assert.equal(pendingProblem('buy', 'market', 0, undefined, 2), null);
+  assert.equal(pendingProblem('buy', 'limit', 0, quote, 2), 'Enter an entry price.');
+  assert.equal(pendingProblem('buy', 'limit', 100, undefined, 2), 'Waiting for a live quote.');
 });
 
 test('partial closes follow the volume step and never leave less than the minimum open', () => {

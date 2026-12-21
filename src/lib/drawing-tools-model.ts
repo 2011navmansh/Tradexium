@@ -6,7 +6,9 @@ export type SavedDrawingTools = Omit<MeridianDrawingTools, 'tool'>;
 const savedCursors: readonly CursorMode[] = ['cross', 'dot', 'arrow-cursor'];
 const magnets: readonly MagnetMode[] = ['off', 'weak', 'strong'];
 
-export const defaultDrawingTools: SavedDrawingTools = { cursor: 'cross', magnet: 'off', isStayMode: false, isLocked: false, isHidden: false };
+// A tool stays in hand after a drawing, so strokes can be placed one after another until the
+// cursor is picked. The stay switch starts on and can still be turned off from the rail.
+export const defaultDrawingTools: SavedDrawingTools = { cursor: 'cross', magnet: 'off', isStayMode: true, isLocked: false, isHidden: false };
 
 export function parseDrawingTools(value: unknown): SavedDrawingTools {
   if (!value || typeof value !== 'object') return defaultDrawingTools;

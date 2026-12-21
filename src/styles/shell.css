@@ -624,14 +624,16 @@
 .chart-toolbar:is([data-level="3"], [data-level="4"]) .tool-button[data-text-level="3"] .tool-text,
 .chart-toolbar[data-level="4"] .tool-button[data-text-level="4"] .tool-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* Starts below the one-click strip, whose SELL badge sits at the chart's top-left corner, so the
+   rail's first (cursor/cross) button is never covered by it. */
 .drawing-rail {
   position: absolute;
   z-index: var(--z-toolbar);
   left: max(10px, calc(var(--under) + 4px));
-  top: 4px;
+  top: 68px;
   bottom: auto;
   width: 48px;
-  max-height: calc(100% - 48px);
+  max-height: calc(100% - 76px);
   border-radius: calc(var(--radius-menu) * var(--rs));
   background: var(--glass);
   backdrop-filter: var(--glass-filter);
