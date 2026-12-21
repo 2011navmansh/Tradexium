@@ -380,8 +380,8 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     ...(anchor && focused !== 'assistant' ? focusedLines.filter((line) => line.role === 'stop' || line.role === 'target').map((line) => zoneOf(anchor, line, 0)) : []),
   ];
   const isOnScreen = (y: number | null | undefined): y is number => y !== null && y !== undefined && y >= 0 && y <= geometry.height;
-  // Multiple orders stack one on top of another: the gap matches the overlay chip's 26px height, so
-  // each pill sits directly below the previous one — a tight stack, not loose separate pills.
+  // Multiple orders stack upwards: the gap matches the overlay chip's 26px height, so each pill
+  // sits directly above the one below it — a tight stack climbing the chart, not hanging below it.
   const labelOffsets = spreadLabels(shown.flatMap((line) => isOnScreen(geometry.ys[line.id]) ? [{ id: line.id, y: geometry.ys[line.id]!, lane: line.isPlan ? 'plan' : 'trades' }] : []), 26, geometry.height);
 
 

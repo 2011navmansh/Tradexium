@@ -3015,7 +3015,9 @@ export class MeridianChart {
       this.select(drawing.id);
       this.emit('drawings');
     }
-    if (isFromUser && !this.isStayMode) this.applyTool(null, true);
+    // Stay in drawing mode keeps only the freehand brushes (brush, highlighter) in hand; every
+    // other tool returns to the cursor after its drawing, as the rail's cross shows.
+    if (isFromUser && (!this.isStayMode || definition.anchors !== 'free')) this.applyTool(null, true);
     if (isFromUser && definition.hasText && definition.defaultText) this.editText(drawing.id, true);
     this.invalidate();
   }

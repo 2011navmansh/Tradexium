@@ -151,7 +151,7 @@ positions, volume profiles and measurers; brushes, arrows and shapes; and text a
 button shows the tool you last used from it; the arrow beside it opens the full list, where the star
 adds a tool to the favourites bar above the chart. Below the groups are the measure and zoom tools,
 the magnet (while you draw or move an anchor, the crosshair and the anchor snap to the bar's open,
-high, low or close: always with the strong magnet, within 50px with the weak one), stay in drawing mode, lock,
+high, low or close: always with the strong magnet, within 50px with the weak one), stay in drawing mode (only the freehand brushes — brush and highlighter — stay in hand after a stroke; every other tool returns to the cross cursor), lock,
 hide and remove.
 
 Click to place each anchor, or press and drag for two-point tools. Polylines and paths end with a

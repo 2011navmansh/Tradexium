@@ -286,3 +286,69 @@ test('a draggable price line is grabbed by holding it, and its drop is heard by 
     dom.window.close();
   }
 });
+
+test('stay in drawing mode holds only the brushes; every other tool returns to the cursor', async () => {
+  const { window, dom } = setup();
+  const provider = {
+    getBars: async (_symbol: string, _timeframe: string, range: { limit: number }) =>
+      Array.from({ length: Math.min(range.limit, 300) }, (_, index) => ({
+        time: Date.UTC(2026, 0, 1) + index * 86_400_000,
+        open: 100 + index * 0.2,
+        high: 102 + index * 0.2,
+        low: 98 + index * 0.2,
+        close: 101 + index * 0.2,
+        volume: 1000,
+      })),
+  };
+  const host = window.document.getElementById('host')!;
+  const chart = new MeridianChart(host, {
+    symbol: 'TEST',
+    timeframe: '1D',
+    provider,
+    theme: meridianDark,
+    historyBars: 200,
+  });
+  try {
+    await wait(120);
+    const canvas = host.querySelector('canvas')!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }) as MouseEvent & Record<string, unknown>;
+      event.pointerType = 'mouse';
+      event.pointerId = 1;
+      return event;
+    };
+    const stroke = (tool: string) => {
+      chart.setDrawingTools({ tool });
+      canvas.dispatchEvent(fire('pointerdown', 300, 220));
+      canvas.dispatchEvent(fire('pointermove', 320, 230));
+      canvas.dispatchEvent(fire('pointermove', 340, 240));
+      canvas.dispatchEvent(fire('pointerup', 340, 240));
+    };
+
+    chart.setDrawingTools({ isStayMode: true });
+
+    // Freehand brushes stay in hand after a stroke, so marks can be drawn one after another.
+    stroke('brush');
+    assert.equal(chart.drawings().at(-1)?.type, 'brush', 'the brush stroke was drawn');
+    assert.equal(chart.drawingTools().tool, 'brush', 'the brush stays in hand after a stroke');
+    stroke('highlighter');
+    assert.equal(chart.drawings().at(-1)?.type, 'highlighter', 'the highlighter stroke was drawn');
+    assert.equal(chart.drawingTools().tool, 'highlighter', 'the highlighter stays in hand after a stroke');
+
+    // Every other tool goes back to the cross cursor after its drawing.
+    chart.setDrawingTools({ tool: 'trend-line' });
+    canvas.dispatchEvent(fire('pointerdown', 300, 220));
+    canvas.dispatchEvent(fire('pointermove', 380, 260));
+    canvas.dispatchEvent(fire('pointerup', 380, 260));
+    assert.equal(chart.drawings().at(-1)?.type, 'trend-line', 'the trend line was drawn');
+    assert.equal(chart.drawingTools().tool, null, 'a trend line returns to the cursor');
+
+    // With the stay switch off even the brushes let go.
+    chart.setDrawingTools({ isStayMode: false });
+    stroke('brush');
+    assert.equal(chart.drawings().at(-1)?.type, 'brush', 'the second brush stroke was drawn');
+    assert.equal(chart.drawingTools().tool, null, 'with stay mode off the brush returns to the cursor');
+  } finally {
+    dom.window.close();
+  }
+});
