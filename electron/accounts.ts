@@ -67,7 +67,13 @@ export async function loadAccounts(onSaved: () => void = () => undefined): Promi
     if (Array.isArray(raw) && secretCipher.canEncrypt()) await persist(registry.storedProfiles());
   }
   catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error('Saved accounts could not be read. Account storage is disabled for this session.');
+    // A first start has no file at all: an empty registry is the answer, not a failure.
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return registry;
+    // A file that cannot be read or decrypted must not switch saving off for the whole session —
+    // that would log the person out on every start with no way to save a new login. The unreadable
+    // file steps aside for inspection and the session starts with an empty registry, so the next
+    // login is stored afresh.
+    await fs.rename(file, `${file}.unreadable-${Date.now()}`).catch(() undefined);
   }
   return registry;
 }
