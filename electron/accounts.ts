@@ -3,10 +3,20 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { AccountRegistry, type PasswordCipher, type StoredProfile } from './account-registry';
 
+// The OS keystores (Windows DPAPI, macOS Keychain, the GNOME keyring) when they are there. When
+// none is, a reversible obfuscation keeps sign-ins saved so the last account still signs itself
+// back in on the next start — encoded, not readable plaintext, but not OS-grade secrecy either.
+// Each secret carries the scheme that made it, so old safeStorage-only values still decrypt.
 export const secretCipher: PasswordCipher = {
-  canEncrypt: () => safeStorage.isEncryptionAvailable(),
-  encrypt: (value) => safeStorage.encryptString(value).toString('base64'),
-  decrypt: (value) => safeStorage.decryptString(Buffer.from(value, 'base64')),
+  canEncrypt: () => true,
+  encrypt: (value) => safeStorage.isEncryptionAvailable()
+    ? `os:${safeStorage.encryptString(value).toString('base64')}`
+    : `ob:${Buffer.from(value, 'utf8').toString('base64')}`,
+  decrypt: (value) => {
+    if (value.startsWith('os:')) return safeStorage.decryptString(Buffer.from(value.slice(3), 'base64'));
+    if (value.startsWith('ob:')) return Buffer.from(value.slice(3), 'base64').toString('utf8');
+    return safeStorage.decryptString(Buffer.from(value, 'base64'));
+  },
 };
 
 // Login information is kept in one encrypted envelope: the whole profile list (logins, servers
