@@ -25,6 +25,9 @@
 .app[data-right="side"] { --rw: calc(var(--sw) + 20px); }
 .app[data-right="inspector"] { --rw: calc(var(--iw) + 20px); }
 .app[data-right="agent"] { --rw: calc(var(--aw) + 20px); }
+/* With the trading panel tucked away its reveal strip holds the window edge. The chart stops one
+   gap short of the strip, so the price scale never shares space with the three-dot handle. */
+.app[data-mode="trade"][data-page="trading"][data-right="none"] { --rw: calc(var(--panel-inset) + 23px); }
 .app[data-under="on"] { --under: var(--lw); }
 
 .mv {
