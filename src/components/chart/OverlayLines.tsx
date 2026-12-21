@@ -13,6 +13,8 @@ export interface OverlayLine {
   role: LineRole;
   price: number;
   label: string;
+  // The filled side pill's side; left out, the label's leading Buy or Sell is read instead.
+  side?: 'buy' | 'sell';
   isDraggable: boolean;
   title?: string;
   // One trade's lines share a group, so focusing the trade highlights them together.
@@ -71,9 +73,13 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
   // steps with Shift; holding a button keeps it stepping and every step is sent at once.
   const nudgeStep = 10 ** (2 - digits);
   const nudge = (direction: 1 | -1) => (isBig: boolean) => line.onNudge?.(Number((line.price + direction * (isBig ? nudgeStep * 10 : nudgeStep)).toFixed(digits)));
+  // The filled side pill and the tint follow the trade's side: the line's own side field, or the
+  // label's leading Buy or Sell when the caller left it out.
+  const side = line.side ?? (/^buy/i.test(line.label) ? 'buy' as const : /^sell/i.test(line.label) ? 'sell' as const : null);
+  const chipText = side ? line.label.replace(/^(buy|sell)\s+/i, '') : line.label;
   return (
     <div
-      className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${line.isLevel ? ' is-level' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
+      className={`overlay-line is-${line.role}${side ? ` is-side-${side}` : ''}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${line.isLevel ? ' is-level' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
       style={{ top: y - HANDLE, left, width: width - left }}
       onPointerDown={line.isDraggable ? (event) => onStartDrag(line, event) : undefined}
       onPointerEnter={group ? () => hoverTrade(group) : undefined}
@@ -87,31 +93,42 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
     >
       <span className="overlay-rule" />
       <span className="overlay-label" style={{ transform: labelOffset ? `translateY(${labelOffset}px)` : undefined, right: line.labelRight ?? undefined }}>
-        <span>{line.label}</span>
-        {focus === 'focused' && line.tag && <span className="overlay-tag">{line.tag}</span>}
-        {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
-        <span className="overlay-price">{formatPrice(line.price, digits)}</span>
         {line.onNudge && (
           <span className="overlay-nudges" onPointerDown={(event) => event.stopPropagation()}>
             <NudgeButton glyph="minus" label={`Decrease ${line.label}`} title={`Step ${line.label} down by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(-1)} />
             <NudgeButton glyph="plus" label={`Increase ${line.label}`} title={`Step ${line.label} up by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(1)} />
           </span>
         )}
-        {line.ghosts?.map((ghost) => (
-          <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
-        ))}
-        {line.onClose && <button type="button" className="overlay-close" title={line.closeLabel ?? 'Close position'} aria-label={line.closeLabel ?? 'Close position'} onPointerDown={(event) => event.stopPropagation()} onClick={line.onClose}>×</button>}
-        {edit?.isAuto && (
-          <span className="overlay-actions" role="status">
-            {edit.error ? <em>{edit.error}</em> : edit.isSending ? <span className="spinner" aria-label="Sending" /> : null}
-          </span>
-        )}
-        {edit && !edit.isAuto && (
-          <span className="overlay-actions" onPointerDown={(event) => event.stopPropagation()}>
-            {edit.error ? <em>{edit.error}</em> : <button type="button" onClick={onApply}>Apply</button>}
-            <button type="button" onClick={onDiscard}>Cancel</button>
-          </span>
-        )}
+        <span className="overlay-chip">
+          {side && <b className={`overlay-side is-${side}`}>{side === 'buy' ? 'Buy' : 'Sell'}</b>}
+          <svg className="overlay-grip" viewBox="0 0 8 12" aria-hidden="true">
+            <circle cx="2" cy="2" r="1.1" />
+            <circle cx="6" cy="2" r="1.1" />
+            <circle cx="2" cy="6" r="1.1" />
+            <circle cx="6" cy="6" r="1.1" />
+            <circle cx="2" cy="10" r="1.1" />
+            <circle cx="6" cy="10" r="1.1" />
+          </svg>
+          <span>{chipText}</span>
+          {focus === 'focused' && line.tag && <span className="overlay-tag">{line.tag}</span>}
+          {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
+          <span className="overlay-price">{formatPrice(line.price, digits)}</span>
+          {line.ghosts?.map((ghost) => (
+            <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
+          ))}
+          {line.onClose && <button type="button" className="overlay-close" title={line.closeLabel ?? 'Close position'} aria-label={line.closeLabel ?? 'Close position'} onPointerDown={(event) => event.stopPropagation()} onClick={line.onClose}>×</button>}
+          {edit?.isAuto && (
+            <span className="overlay-actions" role="status">
+              {edit.error ? <em>{edit.error}</em> : edit.isSending ? <span className="spinner" aria-label="Sending" /> : null}
+            </span>
+          )}
+          {edit && !edit.isAuto && (
+            <span className="overlay-actions" onPointerDown={(event) => event.stopPropagation()}>
+              {edit.error ? <em>{edit.error}</em> : <button type="button" onClick={onApply}>Apply</button>}
+              <button type="button" onClick={onDiscard}>Cancel</button>
+            </span>
+          )}
+        </span>
       </span>
     </div>
   );
