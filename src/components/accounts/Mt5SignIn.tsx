@@ -25,7 +25,7 @@ export function Mt5SignIn({ profile }: Mt5SignInProps) {
   const [isBusy, setIsBusy] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [isCheckDue, setIsCheckDue] = useState(false);
-  const [isPasswordSaved, setIsPasswordSaved] = useState(profile?.isPasswordSaved ?? false);
+  const [isPasswordSaved, setIsPasswordSaved] = useState(profile?.isPasswordSaved ?? true);
   const [isClientIdUnique, setIsClientIdUnique] = useState(false);
   const [isUniqueClientIdRequested, setIsUniqueClientIdRequested] = useState(false);
   useEffect(() => {

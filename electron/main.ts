@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ctraderEnvironment, exchangeEnvironment, isExchangePlatform, platforms, type Account, type AccountProfile, type AccountSignIn, type CTraderAccountChoice, type CTraderCredentials, type CTraderGrant, type ExchangeLogin, type ExchangePlatform, type Platform, type TerminalEvent, type TerminalMethod, type ConnectionSettings, type JournalEntry } from '../shared/protocol';
+import { ctraderEnvironment, exchangeEnvironment, isExchangePlatform, platforms, type Account, type AccountProfile, type AccountSignIn, type CTraderAccountChoice, type CTraderCredentials, type CTraderGrant, type ExchangeLogin, type ExchangePlatform, type Platform, type TerminalEvent, type TerminalMethod, type ConnectionSettings, type JournalEntry, type LinkState } from '../shared/protocol';
 import type { JournalingEvent, JournalingMethod } from '../shared/journaling';
 import { loadSettings, saveSettings } from './settings';
 import { migrateLegacyProfile } from './legacy-migration';
@@ -90,6 +90,10 @@ const agentBridge = new AgentBridge({
 let agentServer: AgentMcpServer | undefined;
 let agentHost: AgentHost | undefined;
 let isChanging = false;
+// A dropped or given-up session is re-opened silently with the saved password, up to two tries
+// per episode, so the trader never retypes a password the app already stores.
+let autoReloginTries = 0;
+let autoReloginTimer: NodeJS.Timeout | undefined;
 let isWindowLoaded = false;
 let uiAccount: Account | null = null;
 let signIn: AccountSignIn | null = null;
@@ -401,7 +405,9 @@ function loginTarget(params: TerminalMethods['account.login'][0]): SignInTarget 
 }
 
 async function loginAccount(params: TerminalMethods['account.login'][0]) {
-  if (params.isPasswordSaved && !accounts?.canSavePasswords()) throw new Error('Secure password storage is unavailable. Leave Save password unchecked.');
+  // A machine without secure storage keeps the password in memory for this run instead of
+  // refusing the login outright; the window then simply asks again next time.
+  const isPasswordSaved = !!params.isPasswordSaved && !!accounts?.canSavePasswords();
   const next = parseSettings({ webEndpoint: params.webEndpoint ?? settings.webEndpoint });
   leaveAccount();
   send('accountChanged', { id: null });
@@ -420,7 +426,7 @@ async function loginAccount(params: TerminalMethods['account.login'][0]) {
   void brokers().remember(account.server, settings.webEndpoint, account.company).catch(() => undefined);
   if (accounts) {
     try {
-      const profile = await accounts.remember(account, settings.webEndpoint, params.password, params.label, params.isPasswordSaved);
+      const profile = await accounts.remember(account, settings.webEndpoint, params.password, params.label, isPasswordSaved);
       activeAccount = profile.id;
       send('accounts', accountProfiles());
     } catch { journal('Connected, but the account profile could not be saved.', 'Accounts'); }
@@ -429,6 +435,34 @@ async function loginAccount(params: TerminalMethods['account.login'][0]) {
   uiAccount = account;
   journaling?.setActive(account);
   return account;
+}
+
+// Re-opens the window's session with the stored password when the link gives up, so a dropped
+// socket or a cleared credential never becomes a typed password again. Two tries per episode:
+// a genuinely wrong saved password then falls back to the login window like before.
+async function relogWithSavedPassword(): Promise<void> {
+  if (autoReloginTries >= 2 || !accounts || !uiAccount || isChanging || direct.loggedIn) return;
+  const previous = uiAccount;
+  const registry = accounts;
+  const profiles = registry.list();
+  const profile = profiles.find((item) => item.login === previous.login && item.hasPassword) ?? profiles.find((item) => item.hasPassword);
+  if (!profile) return;
+  autoReloginTries++;
+  try {
+    await changeConnection(() => signingIn(profileTarget(profile), () => {
+      const password = registry.password(profile.id);
+      if (!password) throw new Error('Enter the password for this saved account.');
+      return loginAccount({ login: profile.login, password, webEndpoint: profile.webEndpoint, label: profile.label, isPasswordSaved: profile.isPasswordSaved });
+    }));
+    journal(`Reconnected ${profile.label || profile.login} with the saved password.`, 'Accounts');
+  } catch (error) {
+    journal(`Silent reconnect failed: ${(error as Error).message}`, 'Accounts');
+  }
+}
+
+function scheduleAutoRelogin(): void {
+  clearTimeout(autoReloginTimer);
+  autoReloginTimer = setTimeout(() => { void relogWithSavedPassword(); }, 2_500);
 }
 
 const exchangeName = (platform: ExchangePlatform) => platforms.find((item) => item.key === platform)!.label;
@@ -730,6 +764,11 @@ async function dataFeedSymbols(): Promise<FeedSymbol[]> {
 direct.on('event', (event: TerminalEvent, data: unknown) => {
   send(event, data);
   pool.forwardUi(event, data);
+  if (event === 'link') {
+    const link = data as LinkState;
+    if (link.state === 'open') autoReloginTries = 0;
+    else if (link.state === 'closed') scheduleAutoRelogin();
+  }
   // Mid-switch snapshots can still describe the account being left; login reports the new one.
   if (!isChanging) journaling?.onTerminal(event, data);
 });
