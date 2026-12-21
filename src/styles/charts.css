@@ -201,14 +201,17 @@
 .drawing-rail .mc-btn svg { display: block; margin: auto; width: 24px; height: 24px; }
 .drawing-rail .mc-rail-sep { width: 32px; background: var(--sep); }
 
-/* The loading veil: one cursive stroke drawing the word in the theme's accent, gradient and
-   glow, looped while the broker's bars travel. */
-.chart-loading { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.chart-loading svg { width: min(46%, 340px); overflow: visible; filter: drop-shadow(0 0 5px var(--accent-soft)) drop-shadow(0 0 16px var(--accent-soft)); }
-.chart-loading-stroke { fill: none; stroke: url(#chart-loading-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: chart-loading-draw 2.6s ease-in-out infinite; }
-.chart-loading-dot { fill: none; stroke: url(#chart-loading-ink); stroke-width: 5; stroke-linecap: round; opacity: 0; animation: chart-loading-dot 2.6s ease-in-out infinite; }
-@keyframes chart-loading-draw { 0% { stroke-dashoffset: 1200; opacity: 0; } 10% { opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 82% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes chart-loading-dot { 0%, 48% { opacity: 0; } 62% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
+/* The loading veil: the word "Loading" in the theme's accent, each letter riding a soft wave
+   while three dots blink after it, over an indeterminate bar sliding beneath. */
+.chart-loading { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: none; }
+.chart-loading-word { display: flex; font-family: var(--font-inter); font-size: clamp(26px, 4.2vw, 46px); font-weight: 650; letter-spacing: 0.02em; filter: drop-shadow(0 0 6px var(--accent-soft)) drop-shadow(0 0 18px var(--accent-soft)); }
+.chart-loading-word span { display: inline-block; background: linear-gradient(160deg, var(--accent), var(--accent-ink) 55%, var(--up)); -webkit-background-clip: text; background-clip: text; color: transparent; animation: chart-loading-wave 1.9s ease-in-out infinite; }
+.chart-loading-word .chart-loading-dot { animation-name: chart-loading-blink; }
+@keyframes chart-loading-wave { 0%, 100% { opacity: 0.3; transform: translateY(3px); } 45% { opacity: 1; transform: translateY(-4px); } 70% { opacity: 0.85; transform: translateY(0); } }
+@keyframes chart-loading-blink { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+.chart-loading-track { width: min(46%, 320px); height: 3px; border-radius: 999px; background: var(--card-hi); overflow: hidden; }
+.chart-loading-sweep { display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: chart-loading-sweep 1.5s ease-in-out infinite; }
+@keyframes chart-loading-sweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(240%); } }
 
 /* A chart tab in its own always-on-top window. Lite is the chart and nothing else: a strip drops
    from the top edge while the pointer is there. Full has the toolbar and the drawing tools. */
