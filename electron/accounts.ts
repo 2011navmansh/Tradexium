@@ -73,7 +73,7 @@ export async function loadAccounts(onSaved: () => void = () => undefined): Promi
     // that would log the person out on every start with no way to save a new login. The unreadable
     // file steps aside for inspection and the session starts with an empty registry, so the next
     // login is stored afresh.
-    await fs.rename(file, `${file}.unreadable-${Date.now()}`).catch(() undefined);
+    await fs.rename(file, `${file}.unreadable-${Date.now()}`).catch(() => undefined);
   }
   return registry;
 }

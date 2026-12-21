@@ -4,6 +4,10 @@
 .onb-scrim,
 .tour { position: fixed; inset: 0; z-index: calc(var(--z-dialog) + 10); -webkit-app-region: no-drag; }
 .onb-scrim { display: flex; align-items: center; justify-content: center; padding: var(--space-16); background: var(--scrim); }
+/* The welcome does not fence the app off: the sheet keeps its own presses, but a click on the
+   parts of the window around it still reaches them, so the login button under the dim answers. */
+.onb-scrim { pointer-events: none; }
+.onb-scrim > .onb-sheet { pointer-events: auto; }
 
 .a5 .onb-sheet { box-sizing: border-box; width: 452px; max-width: 100%; max-height: 100%; overflow: auto; display: flex; flex-direction: column; padding: 28px 28px 20px; border-radius: calc(var(--radius-panel-lg) * var(--rs)); }
 .onb-brand { order: -1; display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; margin-bottom: 16px; border-radius: calc(18px * var(--rs)); background: var(--card); color: var(--label); }
