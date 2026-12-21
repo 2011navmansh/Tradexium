@@ -207,6 +207,20 @@
 .ow-group .field > span { font-size: 12px; font-weight: 500; color: var(--label2); }
 .ow-group .field input { height: 32px; border-radius: calc(var(--radius-field) * var(--rs)); }
 .ow-trail { display: flex; flex-direction: column; gap: var(--space-10); padding: 10px 14px; }
+/* The rebuilt ticket: quick-lot pills, the live risk preview, the type dropdown and the
+   human-readable pre-trade errors the broker would otherwise answer with. */
+.ticket-lots { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 10px; }
+.ticket-lots .pill { padding: 3px 10px; font-size: 12px; }
+.ticket-comment { flex: 1; min-width: 0; }
+.ticket-type-pick { position: relative; margin: 10px 0 2px; display: block; }
+.ticket-type-pick select { width: 100%; }
+.risk-card { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 0; }
+.risk-card > div { text-align: center; }
+.risk-card small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
+.risk-card b { font-size: 14px; font-weight: 600; }
+.ticket-errors { margin: 12px 18px 0; padding: 9px 14px; border-radius: calc(var(--radius-card) * var(--rs)); background: var(--card); border-left: 3px solid var(--down); color: var(--label); font-size: 12px; display: grid; gap: 4px; }
+.ticket-errors li { list-style: none; }
+.ticket-warning { margin: 8px 18px 0; color: var(--muted); font-size: 12px; }
 .ow-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; }
 .ow-resize::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 7px; height: 7px; border-right: 2px solid var(--label2); border-bottom: 2px solid var(--label2); }
 

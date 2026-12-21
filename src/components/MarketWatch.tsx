@@ -148,7 +148,7 @@ function BrokerQuoteRow({ spec, ...row }: BrokerRowProps) {
       direction={direction}
       description={spec.description}
       restingSpread={spec.spread}
-      onOpen={() => workspace.get().isAnalysisMode ? showSymbol(spec.name) : newOrder(spec.name)}
+      onOpen={() => showSymbol(spec.name)}
     />
   );
 }
