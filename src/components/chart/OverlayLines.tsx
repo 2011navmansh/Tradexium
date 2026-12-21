@@ -32,6 +32,10 @@ export interface OverlayLine {
   onClose?: () => void;
   // What the close button does, for its hint; closing a position unless said otherwise.
   closeLabel?: string;
+  // When set, pressing × asks for confirmation with inline OK and Cancel buttons on the pill
+  // instead of acting at once; the action runs only after OK. Trade-level actions (closing a
+  // position, cancelling an order) carry one so nothing disappears on a stray click.
+  confirm?: { label: string; onOk: () => void };
   // Nudges the level from the label's plus and minus buttons without a drag; the caller sends
   // the change so the chart and the broker move together.
   onNudge?: (price: number) => void;
@@ -69,6 +73,9 @@ interface LineHandleProps {
 export function LineHandle({ line, y, left, width, labelOffset, focus, edit, digits, currency, onStartDrag, onApply, onDiscard }: LineHandleProps) {
   const money = line.moneyAt?.(line.price);
   const group = line.group;
+  // A trade-level × (closing or cancelling) first asks for an inline OK and Cancel, so a stray
+  // click never removes the trade; level-level ×s act at once.
+  const [isConfirming, setIsConfirming] = useState(false);
   // One press walks the level by a whole unit of the instrument (1 for two-digit quotes), ten
   // steps with Shift; holding a button keeps it stepping and every step is sent at once.
   const nudgeStep = 10 ** (2 - digits);
@@ -113,9 +120,16 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
           {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
           <span className="overlay-price">{formatPrice(line.price, digits)}</span>
           {line.ghosts?.map((ghost) => (
-            <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
+            <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => { event.stopPropagation(); onStartDrag(ghost.line, event); }}>{ghost.kind.toUpperCase()}</button>
           ))}
-          {line.onClose && <button type="button" className="overlay-close" title={line.closeLabel ?? 'Close position'} aria-label={line.closeLabel ?? 'Close position'} onPointerDown={(event) => event.stopPropagation()} onClick={line.onClose}>×</button>}
+          {line.onClose && !isConfirming && <button type="button" className="overlay-close" title={line.closeLabel ?? 'Close position'} aria-label={line.closeLabel ?? 'Close position'} onPointerDown={(event) => event.stopPropagation()} onClick={() => { if (line.confirm) setIsConfirming(true); else line.onClose?.(); }}>×</button>}
+          {isConfirming && line.confirm && (
+            <span className="overlay-actions overlay-confirm" onPointerDown={(event) => event.stopPropagation()}>
+              <em>{line.confirm.label}</em>
+              <button type="button" onClick={() => { setIsConfirming(false); line.confirm?.onOk(); }}>OK</button>
+              <button type="button" onClick={() => setIsConfirming(false)}>Cancel</button>
+            </span>
+          )}
           {edit?.isAuto && (
             <span className="overlay-actions" role="status">
               {edit.error ? <em>{edit.error}</em> : edit.isSending ? <span className="spinner" aria-label="Sending" /> : null}
