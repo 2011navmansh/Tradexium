@@ -15,7 +15,7 @@ import { Glyph } from '../ui/Glyph';
 import { BrandMark } from '../onboarding/BrandMark';
 import { Segments } from '../ui/Segments';
 import { Switch } from '../ui/Controls';
-import { ResultView } from './TicketParts';
+import { NudgeButton, ResultView } from './TicketParts';
 
 // The three order kinds TradingView's ticket offers; the side (buy or sell) is a separate split.
 const kindTabs = [
@@ -320,10 +320,12 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                   </div>
                 )}
 
-                {/* Volume, with the trade value in the account currency beside it. */}
+                {/* Volume with step buttons on either side, and the trade value beside it. */}
                 <div className="nrow ticket-line">
                   <span className="tw-label">Volume</span>
+                  <NudgeButton glyph="minus" label="Decrease volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ volume: roundToStep(Math.max(minVolume, draft.volume - (isBig ? step * 10 : step)), step) })} />
                   <input className="plain ticket-number" type="number" aria-label="Volume in lots" min={minVolume} max={maxVolume} step={step} value={draft.volume} onChange={(event) => patch({ volume: Number(event.target.value) || minVolume })} onBlur={() => patch({ volume: roundToStep(draft.volume, step) })} />
+                  <NudgeButton glyph="plus" label="Increase volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ volume: roundToStep(Math.min(maxVolume, draft.volume + (isBig ? step * 10 : step)), step) })} />
                   <em className="tw-hint">{formatPrice(tradeValue, 2)} {terms.currencyProfit}</em>
                 </div>
 
@@ -332,11 +334,12 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                     <div className="nrow ticket-line">
                       <span className="tw-label">Max deviation</span>
                       <input className="plain ticket-comment" type="number" min={0} step={1} value={draft.deviation || ''} placeholder="0" aria-label="Max deviation in points" onChange={(event) => patch({ deviation: Math.max(0, Math.round(Number(event.target.value) || 0)) })} />
-                      <em className="tw-hint">points</em>
+                      <em className="tw-hint">points of slippage</em>
                     </div>
                     <div className="nrow ticket-line">
                       <span className="tw-label">Comment</span>
                       <input className="plain ticket-comment" type="text" maxLength={64} value={draft.comment} placeholder="Optional" onChange={(event) => patch({ comment: event.target.value })} />
+                      <em className="tw-hint">note for the broker</em>
                     </div>
                   </>
                 )}

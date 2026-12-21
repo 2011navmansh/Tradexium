@@ -405,9 +405,9 @@ function loginTarget(params: TerminalMethods['account.login'][0]): SignInTarget 
 }
 
 async function loginAccount(params: TerminalMethods['account.login'][0]) {
-  // A machine without secure storage keeps the password in memory for this run instead of
-  // refusing the login outright; the window then simply asks again next time.
-  const isPasswordSaved = !!params.isPasswordSaved && !!accounts?.canSavePasswords();
+  // The password is remembered by default so the last account signs back in without typing it
+  // again; a machine without secure storage keeps it in memory for this run instead.
+  const isPasswordSaved = params.isPasswordSaved !== false && !!accounts?.canSavePasswords();
   const next = parseSettings({ webEndpoint: params.webEndpoint ?? settings.webEndpoint });
   leaveAccount();
   send('accountChanged', { id: null });
@@ -452,7 +452,7 @@ async function relogWithSavedPassword(): Promise<void> {
     await changeConnection(() => signingIn(profileTarget(profile), () => {
       const password = registry.password(profile.id);
       if (!password) throw new Error('Enter the password for this saved account.');
-      return loginAccount({ login: profile.login, password, webEndpoint: profile.webEndpoint, label: profile.label, isPasswordSaved: profile.isPasswordSaved });
+      return loginAccount({ login: profile.login, password, webEndpoint: profile.webEndpoint, label: profile.label, isPasswordSaved: true });
     }));
     journal(`Reconnected ${profile.label || profile.login} with the saved password.`, 'Accounts');
   } catch (error) {
@@ -835,7 +835,7 @@ if (!app.requestSingleInstanceLock()) {
     // Not awaited: the window opens meanwhile, and requests wait for it inside the host.
     void agentHost.init();
     const recent = accounts?.list()[0];
-    const automatic = recent?.isPasswordSaved && recent.hasPassword && (recent.platform !== 'mt5' || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
+    const automatic = recent?.hasPassword && (recent.platform !== 'mt5' || recent.webEndpoint === settings.webEndpoint) ? recent : undefined;
     // Announced before the window loads and before the endpoint connects, so the window never looks logged out meanwhile.
     if (automatic) setSignIn({ ...profileTarget(automatic), state: 'signing-in' });
     const announced = signIn;
