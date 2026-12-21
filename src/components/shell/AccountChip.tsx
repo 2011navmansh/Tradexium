@@ -61,32 +61,32 @@ export function AccountChip({ isCompact = false }: AccountChipProps) {
   }
   if (!account && !hasTradingAccount && signIn?.state !== 'failed') {
     return (
-      <div className={`${className} is-out`}>
-        <div className="account-row">
+      <button type="button" className={`${className} is-out`} onClick={() => openDialog({ kind: 'login' })} title="Connect a trading account">
+        <span className="account-row">
           <span className="account-avatar is-off" aria-hidden><Glyph name="candles" size={14} /></span>
           <span className="account-text">
             <span className="account-name">Analysis</span>
             {!isCompact && <span className="account-sub" title="No trading account is connected, so nothing can be traded.">Charts from Tradexium Feed and Hyperliquid</span>}
           </span>
-        </div>
-        {!isWeb && <button type="button" className="tap account-login" onClick={() => openDialog({ kind: 'login' })}>Connect a trading account</button>}
-      </div>
+        </span>
+        {!isWeb && <span className="account-login">Connect a trading account</span>}
+      </button>
     );
   }
   if (!account) {
     const isFailed = signIn?.state === 'failed';
     const login = () => openDialog({ kind: 'login', ...(signIn?.id ? { profileId: signIn.id } : {}) });
     return (
-      <div className={`${className} is-out`}>
-        <div className="account-row">
+      <button type="button" className={`${className} is-out`} onClick={login} title={isFailed ? signIn.error ?? 'The broker refused the sign-in' : 'Log in to see your balance, positions and orders'}>
+        <span className="account-row">
           <span className="account-avatar is-off" aria-hidden>{isFailed ? '!' : '?'}</span>
           <span className="account-text">
             <span className="account-name">{isFailed ? 'Sign-in failed' : 'Not logged in'}</span>
-            {!isCompact && <span className="account-sub" title={isFailed ? signIn.error ?? undefined : undefined}>{isFailed ? signIn.error ?? `${signInName(signIn)} did not sign in` : 'Charts and lists stay as you left them'}</span>}
+            {!isCompact && <span className="account-sub">{isFailed ? signIn.error ?? `${signInName(signIn)} did not sign in` : 'Charts and lists stay as you left them'}</span>}
           </span>
-        </div>
-        <button type="button" className="tap account-login" onClick={login}>{isFailed ? 'Try again' : 'Log in'}</button>
-      </div>
+        </span>
+        <span className="account-login">{isFailed ? 'Try again' : 'Log in'}</span>
+      </button>
     );
   }
   const name = profile?.label || String(account.login);

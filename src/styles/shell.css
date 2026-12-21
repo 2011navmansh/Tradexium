@@ -247,6 +247,11 @@
 }
 
 .account-chip.is-out { flex-direction: column; align-items: stretch; gap: var(--space-6); }
+/* The logged-out card is one whole press: reset the plain button look, lift it above the panel's
+   other content so nothing sits between a finger and the login. */
+.account-chip.is-out { border: 0; background: none; font: inherit; color: inherit; cursor: pointer; width: 100%; position: relative; z-index: 5; text-align: left; }
+.account-chip.is-out:hover .account-login { filter: brightness(1.08); }
+.account-chip.is-out:active .account-login { filter: brightness(0.94); }
 .account-row { display: flex; align-items: center; gap: var(--space-10); }
 .account-chip > .ic { color: var(--label2); flex: none; }
 
@@ -897,12 +902,9 @@
 .tree-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-detail { font-size: 11.5px; color: var(--label2); text-transform: capitalize; }
 
-/* The window moves only from its top band: the trade header (symbol and price) and, on the other
-   pages, the top bar. Panel tops are content, so they no longer take hold of the window. */
-.has-window-buttons .trade-header { -webkit-app-region: drag; cursor: grab; }
-.has-window-buttons .trade-header > * { -webkit-app-region: no-drag; }
-/* The price is read, not pressed: its row is the widest place to take hold of the window. */
-.has-window-buttons .trade-header > .trade-price { -webkit-app-region: drag; }
+/* The header is content, not a grip: the window takes hold of the thin band at the very top of
+   the window (`.window-grab`), so a press on the symbol or the price never moves the window. */
+.has-window-buttons .trade-header { -webkit-app-region: no-drag; }
 
 /* Windows has no title bar here. The app draws the window's three buttons at the top right,
    level with whatever row is there. `--wbw` is the room they take from the row they share. */
@@ -928,11 +930,10 @@
    taken away in turn, so the grab is its own element late in the document (a whole panel marked as
    a drag area would swallow presses on anything earlier that overlaps it), and every surface drawn
    over or beside a drag area says it is not one. */
-.window-grab { display: none; position: absolute; z-index: var(--z-toolbar); top: var(--panel-inset); height: 30px; -webkit-app-region: drag; }
+/* One thin holding strip at the very top of the window, on every page and mode: the window is
+   taken hold of only there — never from a panel's content or the chart's header. */
+.window-grab { display: block; position: absolute; z-index: var(--z-toolbar); left: 0; right: 0; top: 0; height: 28px; -webkit-app-region: drag; }
 .is-full-screen .window-grab { display: none; }
-.app[data-mode="trade"][data-page="trading"][data-right="inspector"] > .window-grab { display: block; right: var(--panel-inset); width: var(--iw); }
-.app[data-mode="trade"][data-page="trading"][data-right="agent"] > .window-grab { display: block; right: var(--panel-inset); width: var(--aw); }
-.app:not([data-page="trading"]) > .window-grab { display: block; left: var(--lw); right: 0; top: 0; height: 44px; }
 .a5 :is(.cluster, .grip, .insp, .agent-dock, .page, .tb, .stage-notices, .outcome-banner, .scrim, .dialog-backdrop, .menu, .popover, .context-menu, .hint-bubble, .window-buttons) { -webkit-app-region: no-drag; }
 /* A hidden stage keeps its box, so its header must stop being a drag area under a page. */
 .stage.is-offstage .trade-header { -webkit-app-region: no-drag; }
