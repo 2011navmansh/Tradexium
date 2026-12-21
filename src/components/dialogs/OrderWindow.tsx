@@ -15,7 +15,7 @@ import { Glyph } from '../ui/Glyph';
 import { BrandMark } from '../onboarding/BrandMark';
 import { Segments } from '../ui/Segments';
 import { Switch } from '../ui/Controls';
-import { NudgeButton, ResultView } from './TicketParts';
+import { ResultView } from './TicketParts';
 
 // The three order kinds TradingView's ticket offers; the side (buy or sell) is a separate split.
 const kindTabs = [
@@ -24,8 +24,7 @@ const kindTabs = [
   { key: 'stop', label: 'Stop' },
 ] as const;
 
-// The quick lot pills under the volume field.
-const quickLots = [0.01, 0.05, 0.1, 0.5, 1] as const;
+// The volume field steps on its own; no separate quick-lot pills, keeping the ticket clean.
 
 // Stands in for the symbol's terms before the symbol list has loaded, so the risk preview and
 // the checks never wait on the network.
@@ -60,23 +59,19 @@ interface LevelRowProps {
   onToggle?: (isOn: boolean) => void;
 }
 
-// The same row the volume uses: a switch or label on the left, minus and plus around the number,
-// Shift for ten steps. Stop loss, take profit and the pending price all size their levels this way.
+// The exits row: the label on the left, the number in the middle and the arm switch on the
+// right, like TradingView's take profit and stop loss rows.
 function LevelRow({ label, value, step, onChange, isOn, onToggle }: LevelRowProps) {
   const off = isOn === false;
   return (
     <div className={`nrow ticket-line ticket-level${off ? ' is-off' : ''}`}>
+      <span className="ticket-level-name">{label}</span>
+      <input className="plain ticket-number" type="number" aria-label={label} min={0} step={step} value={value || ''} placeholder="None" disabled={off} onChange={(event) => onChange(Number(event.target.value) || 0)} onBlur={() => onChange(roundToStep(value, step))} />
       {isOn !== undefined && onToggle ? (
         <button type="button" role="switch" aria-checked={isOn} aria-label={`Use ${label}`} className={`ticket-level-toggle tap${isOn ? ' is-on' : ''}`} onClick={() => onToggle(!isOn)}>
           <span className="ticket-level-knob" aria-hidden />
         </button>
-      ) : (
-        <span>{label}</span>
-      )}
-      <span className="ticket-level-name">{label}</span>
-      <NudgeButton glyph="minus" label={`Decrease ${label}`} title={`Hold to keep stepping, Shift for ${step * 10} steps`} onStep={(isBig) => onChange(roundToStep(Math.max(0, value - (isBig ? step * 10 : step)), step))} />
-      <input className="plain ticket-number" type="number" aria-label={label} min={0} step={step} value={value || ''} placeholder="None" disabled={off} onChange={(event) => onChange(Number(event.target.value) || 0)} onBlur={() => onChange(roundToStep(value, step))} />
-      <NudgeButton glyph="plus" label={`Increase ${label}`} title={`Hold to keep stepping, Shift for ${step * 10} steps`} onStep={(isBig) => onChange(roundToStep(value + (isBig ? step * 10 : step), step))} />
+      ) : null}
     </div>
   );
 }
@@ -101,10 +96,8 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
   const canTrade = useStore(session, (state) => !!state.account && state.status?.isTradeAllowed === true && state.status?.capabilities?.trading === true && state.link.state === 'open');
   const offReason = useTradingOff({ symbol: draft.symbol });
   const [result, setResult] = useState<{ title: string; value: TradeResult | null } | null>(null);
-  const [size, setSize] = useState<Offset>({ x: 400, y: 780 });
+  const [size, setSize] = useState<Offset>({ x: 460, y: 740 });
   const [pos, setPos] = useState<Offset>({ x: 96, y: 44 });
-  const [isMax, setIsMax] = useState(false);
-  const restore = useRef<Offset | null>(null);
   const drag = useRef<{ startX: number; startY: number; origin: Offset } | null>(null);
   const grip = useRef<{ startX: number; startY: number; origin: Offset } | null>(null);
   const terms = spec ?? FALLBACK_TERMS;
@@ -145,8 +138,8 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
     return () => view.removeEventListener('keydown', onKey);
   }, [view]);
 
-  const width = isMax ? Math.round(view.innerWidth * 0.92) : size.x;
-  const height = isMax ? Math.round(view.innerHeight * 0.88) : size.y;
+  const width = size.x;
+  const height = size.y;
 
   const beginDrag = (event: ReactPointerEvent<HTMLElement>) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button, select, input')) return;
@@ -174,17 +167,6 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
     });
   };
   const endResize = () => { grip.current = null; };
-
-  const toggleMax = () => {
-    if (isMax) {
-      setIsMax(false);
-      if (restore.current) setSize(restore.current);
-    } else {
-      restore.current = size;
-      setIsMax(true);
-      setPos({ x: Math.round(view.innerWidth * 0.04), y: Math.round(view.innerHeight * 0.06) });
-    }
-  };
 
   const patch = (next: Partial<OrderDraft>) => orderDraft.set(next);
 
@@ -271,30 +253,27 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
     <div className="ow-head" onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
       <div className="ticket-head-main">
         <BrandMark size={26} />
-        <label className="ticket-symbol">
-          <span className="sr-only">Instrument</span>
-          <select className="plain" value={draft.symbol} onChange={(event) => pickSymbol(event.target.value)}>
-            {[...new Set([draft.symbol, ...symbols.map((candidate) => candidate.name)])].map((name) => <option key={name}>{name}</option>)}
-          </select>
-          <Glyph name="chevronDown" size={10} isBold />
-        </label>
-        {(terms.description) && <div className="ticket-head-sub">{terms.description}</div>}
-      </div>
-      <div className="ticket-head-quote">
-        <div className="ticket-head-sub">Bid · Ask</div>
-        <div>{tick ? `${formatPrice(tick.bid, digits)} · ${formatPrice(tick.ask, digits)}` : '-'}</div>
+        <div className="ticket-head-title">
+          <strong>New order</strong>
+          <label className="ticket-symbol">
+            <span className="sr-only">Instrument</span>
+            <select className="plain" value={draft.symbol} onChange={(event) => pickSymbol(event.target.value)}>
+              {[...new Set([draft.symbol, ...symbols.map((candidate) => candidate.name)])].map((name) => <option key={name}>{name}</option>)}
+            </select>
+            <Glyph name="chevronDown" size={10} isBold />
+          </label>
+        </div>
       </div>
       <div className="ow-head-btns">
-        <button type="button" className="tbtn tap icon-button" onClick={toggleMax} aria-label={isMax ? 'Restore the window' : 'Expand the window'} title={isMax ? 'Restore' : 'Expand'}><Glyph name={isMax ? 'restore' : 'maximise'} /></button>
         <button type="button" className="tbtn tap icon-button" onClick={closeDialog} aria-label="Close the order window" title="Close"><Glyph name="close" size={14} /></button>
       </div>
     </div>
   );
 
-  const typeWord = draft.kind === 'market' ? 'market' : draft.kind === 'limit' ? 'limit' : isStopLimit ? 'stop limit' : 'stop';
+  const typeWord = draft.kind === 'market' ? 'Market' : draft.kind === 'limit' ? 'Limit' : isStopLimit ? 'Stop limit' : 'Stop';
 
   return (
-    <div className={`order-window${isMax ? ' is-max' : ''}`} role="dialog" aria-label={`New order: ${draft.symbol}`} style={{ left: pos.x, top: pos.y, width, height }}>
+    <div className="order-window" role="dialog" aria-label={`New order: ${draft.symbol}`} style={{ left: pos.x, top: pos.y, width, height }}>
       {header}
       <div className="ow-body">
         {result ? (
@@ -323,15 +302,11 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
 
               {/* Price for a limit or stop, and the stop-limit's extra leg. */}
               <div className="ow-card tw-fields">
-                {isPending && (
-                  <div className="nrow ticket-line">
-                    <span className="tw-label">{entryLabel}</span>
-                    <NudgeButton glyph="minus" label={`Decrease ${entryLabel}`} title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ price: roundToStep(Math.max(0, draft.price - (isBig ? step * 10 : step)), point) })} />
-                    <input className="plain ticket-number" type="number" aria-label={entryLabel} min={0} step={point} value={draft.price || ''} placeholder="None" onChange={(event) => patch({ price: Number(event.target.value) || 0 })} onBlur={() => patch({ price: roundToStep(draft.price, point) })} />
-                    <NudgeButton glyph="plus" label={`Increase ${entryLabel}`} title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ price: roundToStep(draft.price + (isBig ? step * 10 : step), point) })} />
-                    <em className="tw-hint">{tick ? (draft.side === 'buy' ? 'Ask' : 'Bid') : ''}</em>
-                  </div>
-                )}
+                <div className="nrow ticket-line">
+                  <span className="tw-label">{isPending ? entryLabel : 'Price'}</span>
+                  <input className="plain ticket-number" type="number" aria-label={isPending ? entryLabel : 'Price'} min={0} step={point} value={isPending ? (draft.price || '') : Number(entry.toFixed(digits))} placeholder="None" onChange={(event) => patch({ price: Number(event.target.value) || 0 })} onBlur={() => patch({ price: roundToStep(draft.price, point) })} />
+                  <em className="tw-hint">{tick ? (draft.side === 'buy' ? 'Ask' : 'Bid') : ''}</em>
+                </div>
                 {isPending && draft.kind === 'stop' && (
                   <div className="nrow ticket-line">
                     <Switch label="Stop–limit" hint="Add a limit price the stop activates as a limit order." isOn={isStopLimit} onChange={(on) => patch({ type: typeFor(draft.side, 'stop', on), stopLimitPrice: on && !draft.stopLimitPrice ? roundToStep(draft.side === 'buy' ? draft.price - 10 * point : draft.price + 10 * point, point) : draft.stopLimitPrice })} />
@@ -340,27 +315,16 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                 {isPending && isStopLimit && (
                   <div className="nrow ticket-line">
                     <span className="tw-label">Limit price</span>
-                    <NudgeButton glyph="minus" label="Decrease limit price" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ stopLimitPrice: roundToStep(Math.max(0, draft.stopLimitPrice - (isBig ? step * 10 : step)), point) })} />
                     <input className="plain ticket-number" type="number" aria-label="Limit price" min={0} step={point} value={draft.stopLimitPrice || ''} placeholder="None" onChange={(event) => patch({ stopLimitPrice: Number(event.target.value) || 0 })} onBlur={() => patch({ stopLimitPrice: roundToStep(draft.stopLimitPrice, point) })} />
-                    <NudgeButton glyph="plus" label="Increase limit price" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ stopLimitPrice: roundToStep(draft.stopLimitPrice + (isBig ? step * 10 : step), point) })} />
                     <em className="tw-hint">{tick ? (draft.side === 'buy' ? 'Bid' : 'Ask') : ''}</em>
                   </div>
                 )}
 
-                {/* Volume with the quick lots under it. */}
+                {/* Volume, with the trade value in the account currency beside it. */}
                 <div className="nrow ticket-line">
                   <span className="tw-label">Volume</span>
-                  <NudgeButton glyph="minus" label="Decrease volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ volume: roundToStep(Math.max(minVolume, draft.volume - (isBig ? step * 10 : step)), step) })} />
                   <input className="plain ticket-number" type="number" aria-label="Volume in lots" min={minVolume} max={maxVolume} step={step} value={draft.volume} onChange={(event) => patch({ volume: Number(event.target.value) || minVolume })} onBlur={() => patch({ volume: roundToStep(draft.volume, step) })} />
-                  <NudgeButton glyph="plus" label="Increase volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ volume: roundToStep(Math.min(maxVolume, draft.volume + (isBig ? step * 10 : step)), step) })} />
-                  <em className="tw-hint">{formatVolume(minVolume)}–{formatVolume(maxVolume)}</em>
-                </div>
-                <div className="ticket-lots" role="group" aria-label="Quick lots">
-                  {quickLots.map((lots) => (
-                    <button key={lots} type="button" className={`pill tap${Math.abs(draft.volume - lots) < 1e-9 ? ' is-go' : ''}`} onClick={() => patch({ volume: roundToStep(Math.min(maxVolume, Math.max(minVolume, lots)), step) })}>
-                      {formatVolume(lots)}
-                    </button>
-                  ))}
+                  <em className="tw-hint">{formatPrice(tradeValue, 2)} {terms.currencyProfit}</em>
                 </div>
 
                 {!isPending && (
@@ -385,11 +349,18 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                 <div><span>Tick value</span><b>{formatPrice(tickValue, 2)}</b></div>
               </div>
 
-              {/* Exits: the take profit and stop loss, each behind its own switch. */}
+              {/* Exits: the take profit and stop loss, each behind its own switch, plus trailing. */}
               <div className="ow-card exits-card">
                 <div className="exits-cap"><span>Exits</span><Glyph name="chevronDown" size={10} /></div>
                 <LevelRow label="Take profit" value={draft.tp} step={point} isOn={draft.tp > 0} onToggle={(on) => patch({ tp: on ? defaultLevel('tp') : 0, side: sideForLevel('tp', on ? defaultLevel('tp') : draft.tp, entry) })} onChange={(value) => patch({ tp: value, side: sideForLevel('tp', value, entry) })} />
                 <LevelRow label="Stop loss" value={draft.sl} step={point} isOn={draft.sl > 0} onToggle={(on) => patch({ sl: on ? defaultLevel('sl') : 0, side: sideForLevel('sl', on ? defaultLevel('sl') : draft.sl, entry) })} onChange={(value) => patch({ sl: value, side: sideForLevel('sl', value, entry) })} />
+                <Switch label="Trailing stop" hint="Moves the stop with the price so the trade stays out of loss once it runs." isOn={draft.isTrailingOn} onChange={(isOn) => patch({ isTrailingOn: isOn, trailDistance: isOn && draft.trailDistance <= 0 ? trailDistance : draft.trailDistance })} />
+                {draft.isTrailingOn && (
+                  <label className="field">
+                    <span>Trail distance</span>
+                    <input className="plain" type="number" step={point} min={0} value={trailDistance} onChange={(event) => patch({ trailDistance: Number(event.target.value) || 0 })} />
+                  </label>
+                )}
               </div>
 
               {/* Time in force for a pending order. */}
@@ -414,17 +385,6 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                   )}
                 </div>
               )}
-
-              {/* Trailing, kept as a switch like the exits. */}
-              <div className="ow-card ow-trail">
-                <Switch label="Trailing stop" hint="Moves the stop with the price so the trade stays out of loss once it runs." isOn={draft.isTrailingOn} onChange={(isOn) => patch({ isTrailingOn: isOn, trailDistance: isOn && draft.trailDistance <= 0 ? trailDistance : draft.trailDistance })} />
-                {draft.isTrailingOn && (
-                  <label className="field">
-                    <span>Trail distance</span>
-                    <input className="plain" type="number" step={point} min={0} value={trailDistance} onChange={(event) => patch({ trailDistance: Number(event.target.value) || 0 })} />
-                  </label>
-                )}
-              </div>
 
               {errors.length > 0 && (
                 <ul className="ticket-errors" role="alert">
