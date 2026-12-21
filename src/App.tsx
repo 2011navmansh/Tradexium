@@ -236,7 +236,7 @@ export function App() {
       {isTrading && (
         <div className="panel-grips" role="region" aria-label="Panel sizes">
           {isSideOnScreen && <ResizeGrip panel="side" edge={edgeOf('side')} label="Resize the side panel" room={room('side')} onOverflow={() => togglePanel('isSideShown')} />}
-          {frame.right === 'inspector' && <ResizeGrip panel="inspector" edge="right" label={mode === 'backtest' ? 'Resize the backtest panel' : 'Resize the trading panel'} room={room('inspector')} />}
+          {frame.right === 'inspector' && <ResizeGrip panel="inspector" edge="right" label={mode === 'backtest' ? 'Resize the backtest panel' : 'Resize the trading panel'} room={room('inspector')} onOverflow={() => togglePanel(mode === 'backtest' ? 'isBacktestPanelShown' : 'isToolboxShown')} />}
           {isAgentOnScreen && <ResizeGrip panel="agent" edge={edgeOf('agent')} label="Resize the agent panel" room={room('agent')} />}
         </div>
       )}
