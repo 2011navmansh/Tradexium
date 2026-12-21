@@ -218,6 +218,43 @@
 .risk-card > div { text-align: center; }
 .risk-card small { display: block; color: var(--muted); font-size: 11px; margin-bottom: 2px; }
 .risk-card b { font-size: 14px; font-weight: 600; }
+/* TradingView-style stop and target rows: a small switch arms the level, the stepper sizes it,
+   and the whole row dims and freezes while the level is off. */
+.ticket-level { display: flex; align-items: center; gap: 8px; }
+.ticket-level-name { flex: 1; min-width: 0; color: var(--label); font-size: 13px; font-weight: 500; }
+.ticket-level.is-off .ticket-level-name { color: var(--muted); }
+.ticket-level.is-off .ticket-number { color: var(--muted); }
+.ticket-level-toggle { flex: none; position: relative; width: 34px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: var(--fill); transition: background 0.2s ease; }
+.ticket-level-toggle .ticket-level-knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 8px; background: var(--label2); transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease; }
+.ticket-level-toggle.is-on { background: var(--accent-soft); }
+.ticket-level-toggle.is-on .ticket-level-knob { transform: translateX(14px); background: var(--accent); }
+
+/* The TradingView-shaped ticket: a sell/buy split with the volume between, market/limit/stop
+   kinds, figures and exits cards and one big coloured button. Every colour is a theme variable,
+   so the dark and the light theme both get the same look. */
+.ticket-logo { flex: none; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--label); color: var(--solid); font-size: 14px; font-weight: 800; }
+.tw-pad { display: flex; flex-direction: column; }
+.tw-sides { display: flex; align-items: stretch; margin: 12px 18px 0; border-radius: calc(var(--radius-card) * var(--rs)); overflow: hidden; background: var(--card); }
+.tw-side { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 14px; background: none; color: var(--label2); }
+.tw-side > span { font-size: 12px; font-weight: 600; }
+.tw-side > strong { font-size: 16px; font-weight: 700; }
+.tw-side.is-buy { align-items: flex-end; text-align: right; }
+.tw-side.is-sell.is-on { background: var(--down-soft); color: var(--down-t); }
+.tw-side.is-buy.is-on { background: var(--accent-soft); color: var(--accent-ink); }
+.tw-vol { flex: none; display: flex; align-items: center; padding: 0 12px; background: var(--fill); color: var(--label); font-size: 13px; font-weight: 700; }
+.tw-fields { display: flex; flex-direction: column; }
+.tw-label { flex: 1; min-width: 0; color: var(--label); font-size: 13px; font-weight: 500; }
+.tw-hint { flex: none; margin-left: 6px; font-style: normal; font-size: 11px; color: var(--muted); }
+.info-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 0; }
+.info-card span { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; }
+.info-card b { font-size: 14px; font-weight: 600; }
+.exits-card { padding: 6px 14px 10px; }
+.exits-cap { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; color: var(--label); font-size: 13px; font-weight: 600; }
+.tw-submit { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 52px; }
+.tw-submit > strong { font-size: 16px; font-weight: 700; }
+.tw-submit > small { font-size: 11.5px; font-weight: 600; opacity: 0.9; }
+.tw-submit.is-buy { background: var(--accent); color: var(--on-accent); }
+.tw-submit.is-sell { background: var(--down); color: var(--on-signal); }
 .ticket-errors { margin: 12px 18px 0; padding: 9px 14px; border-radius: calc(var(--radius-card) * var(--rs)); background: var(--card); border-left: 3px solid var(--down); color: var(--label); font-size: 12px; display: grid; gap: 4px; }
 .ticket-errors li { list-style: none; }
 .ticket-warning { margin: 8px 18px 0; color: var(--muted); font-size: 12px; }

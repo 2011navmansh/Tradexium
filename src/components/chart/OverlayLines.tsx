@@ -18,6 +18,9 @@ export interface OverlayLine {
   group?: string;
   tag?: string;
   isPlan?: boolean;
+  // A stop-loss or take-profit level of a live trade: hidden until the trade is hovered or
+  // pinned, then it sweeps in with the trade's own animation.
+  isLevel?: boolean;
   // Where the label sits from the line's right edge; the draft lines use it to stay on the
   // latest candle while the chart pans horizontally.
   labelRight?: number;
@@ -62,7 +65,7 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
   const group = line.group;
   return (
     <div
-      className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
+      className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${line.isLevel ? ' is-level' : ''}${line.isLevel && focus === 'focused' ? ' is-revealed' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
       style={{ top: y - HANDLE, left, width: width - left }}
       onPointerDown={line.isDraggable ? (event) => onStartDrag(line, event) : undefined}
       onPointerEnter={group ? () => hoverTrade(group) : undefined}

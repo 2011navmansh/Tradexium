@@ -243,7 +243,7 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   }
   const quoteFor = (side: 'buy' | 'sell') => (side === 'buy' ? tick?.bid : tick?.ask) ?? 0;
   const modifyPosition = (position: Position, kind: 'sl' | 'tp', price = kind === 'sl' ? position.sl : position.tp): OverlayLine => ({
-    id: `pos-${position.ticket}-${kind}`, role: kind === 'sl' ? 'stop' : 'target', price, label: kind.toUpperCase(), isDraggable: canTrade,
+    id: `pos-${position.ticket}-${kind}`, role: kind === 'sl' ? 'stop' : 'target', price, label: kind === 'sl' ? 'Stop loss' : 'Take profit', isDraggable: canTrade, isLevel: true,
     group: positionGroup(position.ticket), tag: `#${position.ticket}`,
     title: `#${position.ticket} ${position.side} ${formatVolume(position.volume)} ${kind === 'sl' ? 'stop loss' : 'take profit'}`,
     moneyAt: positionMoney(position),
@@ -291,9 +291,9 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     const price = kind === 'price' ? order.priceOpen : kind === 'sl' ? order.sl : order.tp;
     const id = `ord-${order.ticket}-${kind}`;
     return {
-      id, role: kind === 'price' ? 'pending' : kind === 'sl' ? 'stop' : 'target', price, isDraggable: canTrade,
+      id, role: kind === 'price' ? 'pending' : kind === 'sl' ? 'stop' : 'target', price, isDraggable: canTrade, isLevel: kind !== 'price',
       group: orderGroup(order.ticket), tag: `#${order.ticket}`,
-      label: kind === 'price' ? `${isBacktesting ? 'SIM ' : ''}${definition.label} ${formatVolume(order.volume)}` : kind.toUpperCase(),
+      label: kind === 'price' ? `${isBacktesting ? 'SIM ' : ''}${definition.label} ${formatVolume(order.volume)}` : kind === 'sl' ? 'Stop loss' : 'Take profit',
       title: `${isBacktesting ? 'Simulated backtest order' : 'Order'} #${order.ticket}`,
       moneyAt: kind === 'price' || moneyPerUnit === null ? undefined : (value) => moneyAt(side, order.priceOpen, order.volume, value, moneyPerUnit),
       onDrop: (value) => {

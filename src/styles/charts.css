@@ -19,6 +19,16 @@
 .overlay-line.is-position .overlay-rule { border-top-style: solid; }
 .overlay-line.is-dimmed { opacity: 0.25; }
 
+/* The stop and target of a live trade stay out of the way until the trader reaches for them:
+   hovering or pinning the trade sweeps the level in — the rule draws out from the entry and the
+   tag rides along — and they fade back when the pointer leaves. */
+.overlay-line.is-level { opacity: 0; pointer-events: none; translate: 0 10px; transition: opacity 0.28s ease, translate 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+.overlay-line.is-level.is-revealed { opacity: 1; pointer-events: auto; translate: 0 0; }
+.overlay-line.is-level .overlay-rule { scale: 0.35 1; transform-origin: left center; transition: scale 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.04s; }
+.overlay-line.is-level.is-revealed .overlay-rule { scale: 1 1; }
+.overlay-line.is-level .overlay-label { opacity: 0; transition: opacity 0.24s ease 0.1s; }
+.overlay-line.is-level.is-revealed .overlay-label { opacity: 1; }
+
 /* The tag: a small glass pill at the right edge, a dot in the line's colour, the name, then the
    figure. It never hides the price it names. */
 .overlay-label {
@@ -183,6 +193,15 @@
 .drawing-rail .mc-btn:hover, .drawing-rail .mc-btn.is-active { background: var(--card-hi); }
 .drawing-rail .mc-btn svg { display: block; margin: auto; width: 24px; height: 24px; }
 .drawing-rail .mc-rail-sep { width: 32px; background: var(--sep); }
+
+/* The loading veil: one cursive stroke drawing the word in the theme's accent, gradient and
+   glow, looped while the broker's bars travel. */
+.chart-loading { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.chart-loading svg { width: min(46%, 340px); overflow: visible; filter: drop-shadow(0 0 5px var(--accent-soft)) drop-shadow(0 0 16px var(--accent-soft)); }
+.chart-loading-stroke { fill: none; stroke: url(#chart-loading-ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: chart-loading-draw 2.6s ease-in-out infinite; }
+.chart-loading-dot { fill: none; stroke: url(#chart-loading-ink); stroke-width: 5; stroke-linecap: round; opacity: 0; animation: chart-loading-dot 2.6s ease-in-out infinite; }
+@keyframes chart-loading-draw { 0% { stroke-dashoffset: 1200; opacity: 0; } 10% { opacity: 1; } 60% { stroke-dashoffset: 0; opacity: 1; } 82% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes chart-loading-dot { 0%, 48% { opacity: 0; } 62% { opacity: 1; } 82% { opacity: 1; } 100% { opacity: 0; } }
 
 /* A chart tab in its own always-on-top window. Lite is the chart and nothing else: a strip drops
    from the top edge while the pointer is there. Full has the toolbar and the drawing tools. */
