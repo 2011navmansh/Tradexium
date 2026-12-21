@@ -22,8 +22,9 @@ export function spreadLabels(slots: readonly LabelSlot[], gap: number, height: n
     if (overflow > 0) {
       centres[centres.length - 1] += overflow;
       for (let index = centres.length - 2; index >= 0; index--) centres[index] = Math.max(centres[index], centres[index + 1] + gap);
-      for (let index = 0; index < centres.length; index++) centres[index] = Math.min(centres[index], height - gap / 2 - index * gap);
     }
+    // Every pill stays fully on screen: the stack never runs off the bottom edge.
+    for (let index = 0; index < centres.length; index++) centres[index] = Math.min(centres[index], height - gap / 2 - index * gap);
     sorted.forEach((slot, index) => offsets.set(slot.id, Math.round(centres[index] - slot.y)));
   }
   return offsets;
