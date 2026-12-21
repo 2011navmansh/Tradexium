@@ -5,7 +5,7 @@ import { formatPrice, formatVolume, roundToStep } from '../../lib/format';
 import { registerTrailing } from '../../lib/trailing';
 import { sendOrder, session } from '../../lib/session';
 import { orderDraft, sideForLevel, typeShape, type OrderDraft, type OrderKind } from '../../lib/order-draft';
-import { closeDialog } from '../../lib/workspace';
+import { closeDialog, workspace } from '../../lib/workspace';
 import { useStore } from '../../lib/store';
 import { useTradingOff } from '../../lib/trading-off';
 import { useWatchedSpecs } from '../../lib/watchlists';
@@ -95,6 +95,9 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
   const leverage = useStore(session, (state) => state.account?.leverage ?? 0);
   const canTrade = useStore(session, (state) => !!state.account && state.status?.isTradeAllowed === true && state.status?.capabilities?.trading === true && state.link.state === 'open');
   const offReason = useTradingOff({ symbol: draft.symbol });
+  // The lot size the trader's last ticket and one-click strips settled on; a new order starts
+  // from it until it is changed again.
+  const defaultVolume = useStore(workspace, (state) => state.defaultVolume);
   const [result, setResult] = useState<{ title: string; value: TradeResult | null } | null>(null);
   const [size, setSize] = useState<Offset>({ x: 460, y: 740 });
   const [pos, setPos] = useState<Offset>({ x: 96, y: 44 });
@@ -119,7 +122,7 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
       symbol,
       type: startType,
       ...typeShape(startType),
-      volume: volume ?? minVolume,
+      volume: volume ?? Math.min(maxVolume, Math.max(minVolume, defaultVolume)),
       price: price ?? 0,
       stopLimitPrice: 0,
       sl: 0,
@@ -169,6 +172,10 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
   const endResize = () => { grip.current = null; };
 
   const patch = (next: Partial<OrderDraft>) => orderDraft.set(next);
+
+  // The volume the trader picks is remembered, so the next ticket and the one-click strips
+  // start from it until it is changed again.
+  const setVolume = (value: number) => { patch({ volume: value }); workspace.set({ defaultVolume: value }); };
 
   const pickSymbol = (next: string) => patch({ symbol: next, price: 0, stopLimitPrice: 0, sl: 0, tp: 0, trailDistance: 0 });
 
@@ -324,9 +331,9 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                 {/* Volume with step buttons on either side, and the trade value beside it. */}
                 <div className="nrow ticket-line">
                   <span className="tw-label">Volume</span>
-                  <NudgeButton glyph="minus" label="Decrease volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ volume: roundToStep(Math.max(minVolume, draft.volume - (isBig ? step * 10 : step)), step) })} />
-                  <input className="plain ticket-number" type="number" aria-label="Volume in lots" min={minVolume} max={maxVolume} step={step} value={draft.volume} onChange={(event) => patch({ volume: Number(event.target.value) || minVolume })} onBlur={() => patch({ volume: roundToStep(draft.volume, step) })} />
-                  <NudgeButton glyph="plus" label="Increase volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => patch({ volume: roundToStep(Math.min(maxVolume, draft.volume + (isBig ? step * 10 : step)), step) })} />
+                  <NudgeButton glyph="minus" label="Decrease volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => setVolume(roundToStep(Math.max(minVolume, draft.volume - (isBig ? step * 10 : step)), step))} />
+                  <input className="plain ticket-number" type="number" aria-label="Volume in lots" min={minVolume} max={maxVolume} step={step} value={draft.volume} onChange={(event) => setVolume(Number(event.target.value) || minVolume)} onBlur={() => setVolume(roundToStep(draft.volume, step))} />
+                  <NudgeButton glyph="plus" label="Increase volume" title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => setVolume(roundToStep(Math.min(maxVolume, draft.volume + (isBig ? step * 10 : step)), step))} />
                   <em className="tw-hint">{formatPrice(tradeValue, 2)} {terms.currencyProfit}</em>
                 </div>
 
