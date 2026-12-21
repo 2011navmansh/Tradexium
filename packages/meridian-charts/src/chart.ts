@@ -751,6 +751,7 @@ export class MeridianChart {
       kept.isPositionPending = true;
     }
     const isNewSymbol = symbol !== this.symbol;
+    const isTimeframeChanged = timeframe !== this.timeframe;
     this.symbol = symbol;
     this.timeframe = timeframe;
     this.interval = timeframeMs(timeframe);
@@ -761,8 +762,9 @@ export class MeridianChart {
     this.barList = [];
     this.displayBars = [];
     this.timeScale.setTimes([], this.interval);
-    // A manual price range or zoom made for the previous market would frame the new one off screen.
-    if (isNewSymbol) this.resetView();
+    // A manual price range or zoom made for the previous market would frame the new one off
+    // screen, so a new symbol or any timeframe change sends every scale back to fitting its data.
+    if (isNewSymbol || isTimeframeChanged) this.resetView();
     this.readyPromise = this.load().then(async () => {
       if (kept && this.replay === kept && kept.time !== null) await this.pageReplayTo(kept.time);
     });

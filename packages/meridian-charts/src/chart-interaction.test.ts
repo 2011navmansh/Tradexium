@@ -174,3 +174,51 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     dom.window.close();
   }
 });
+
+test('a symbol or timeframe change sends the price scale back to auto-fit', async () => {
+  const { window, dom } = setup();
+  const provider = {
+    getBars: async (_symbol: string, _timeframe: string, range: { limit: number }) =>
+      Array.from({ length: Math.min(range.limit, 300) }, (_, index) => ({
+        time: Date.UTC(2026, 0, 1) + index * 86_400_000,
+        open: 100 + index * 0.2,
+        high: 102 + index * 0.2,
+        low: 98 + index * 0.2,
+        close: 101 + index * 0.2,
+        volume: 1000,
+      })),
+  };
+  const host = window.document.getElementById('host')!;
+  const chart = new MeridianChart(host, {
+    symbol: 'TEST',
+    timeframe: '1D',
+    provider,
+    theme: meridianDark,
+    historyBars: 200,
+  });
+  try {
+    await wait(120);
+    const chart_ = chart as unknown as Record<string, never> as {
+      timeScale: { spacing: number };
+      panes: { scale: { isAuto: boolean; stretch: (factor: number) => void } }[];
+    };
+    const scale = chart_.panes[0].scale;
+
+    // A manual drag takes the scale out of auto mode.
+    scale.stretch(2);
+    assert.equal(scale.isAuto, false, 'a manual stretch leaves auto mode');
+
+    // A timeframe change on its own sends the scale and the time axis back home.
+    chart_.timeScale.spacing = 14;
+    await chart.setMarket('TEST', '4h');
+    assert.equal(scale.isAuto, true, 'a timeframe change returns the price scale to auto-fit');
+    assert.equal(chart_.timeScale.spacing, 8, 'the time axis returns to its default spacing');
+
+    // A symbol change does the same, even when the timeframe stays put.
+    scale.stretch(1.5);
+    await chart.setMarket('OTHER', '4h');
+    assert.equal(scale.isAuto, true, 'a symbol change returns the price scale to auto-fit');
+  } finally {
+    dom.window.close();
+  }
+});
