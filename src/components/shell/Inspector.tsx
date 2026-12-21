@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { newOrder, showInspector, showToolbox, toggleOneClick } from '../../lib/commands';
+import { newOrder, showInspector, showToolbox, toggleOneClick, togglePanel } from '../../lib/commands';
 import { useTradingOff } from '../../lib/trading-off';
 import { useVenue } from '../../lib/trading-venue';
 import { sentence } from '../accounts/SignInFoot';
 import { Glyph } from '../ui/Glyph';
+import { hintProps } from '../ui/Hint';
 import { log, session } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { activeChart, inspectorTabs, openDialog, tradeLists, workspace } from '../../lib/workspace';
@@ -160,6 +161,9 @@ export function Inspector() {
     <aside className="glass insp mv" aria-label="Trading panel">
       <div className="insp-head">
         <Segments label="Trading panel" value={tab} height={32} options={inspectorTabs} onChange={(key) => showInspector(key)} />
+        <button type="button" className="tbtn tap fill-button insp-hide" aria-label="Hide trading panel" onClick={() => togglePanel('isToolboxShown')} {...hintProps({ title: 'Hide trading panel', shortcut: 'Ctrl+T', description: 'Tucks the trading panel away; hold and drag left from the window edge to bring it back.' })}>
+          <Glyph name="chevronRight" size={16} />
+        </button>
       </div>
       <div className="insp-body">
         {!hasAccount && needsAccount && <AccountCover />}

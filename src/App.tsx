@@ -38,7 +38,7 @@ import { OnboardingHost } from './components/onboarding/OnboardingHost';
 import { ResizeGrip, panelVariables } from './components/ui/ResizeGrip';
 import { ControlCluster } from './components/shell/ControlCluster';
 import { Inspector } from './components/shell/Inspector';
-import { SideReveal } from './components/shell/SideReveal';
+import { InspectorReveal, SideReveal } from './components/shell/SideReveal';
 import { NoticeChip } from './components/shell/NoticeChip';
 import { OutcomeBanner } from './components/shell/OutcomeBanner';
 import { SidePanel } from './components/shell/SidePanel';
@@ -229,6 +229,7 @@ export function App() {
       {isTrading && mode === 'trade' && <ControlCluster isSideOnScreen={isSideOnScreen} />}
       <SidePanel hasNavigation={!hasTopBar} isHidden={!isSideOnScreen} />
       {frame.left === 'none' && <SideReveal />}
+      {isTrading && mode === 'trade' && frame.right === 'none' && <InspectorReveal />}
       {frame.right === 'inspector' && (mode === 'backtest' ? <aside className="glass insp mv" aria-label="Backtest panel"><BacktestPanel /></aside> : <Inspector />)}
       {isAgentOnScreen && <aside className={`glass agent-dock mv is-${edgeOf('agent')}`} aria-label="AI Agent"><AgentPanel /></aside>}
       {/* Grips sit beside the panels they size, positioned against the window, so their landmark takes no box. */}

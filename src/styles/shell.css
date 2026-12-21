@@ -228,14 +228,17 @@
    the account's name. */
 .side-account { display: flex; align-items: flex-start; gap: var(--space-4); margin: 10px 10px 4px; }
 .side-account > .account-chip { flex: 1; min-width: 0; }
-.a5 .side-hide { width: 32px; height: 32px; margin-top: 6px; border-radius: calc(var(--radius-field) * var(--rs)); background: none; color: var(--label2); }
-.a5 .side-hide:hover { background: var(--card-hi); color: var(--label); }
+.a5 .side-hide, .a5 .insp-hide { width: 32px; height: 32px; border-radius: calc(var(--radius-field) * var(--rs)); background: none; color: var(--label2); }
+.a5 .side-hide { margin-top: 6px; }
+.a5 .side-hide:hover, .a5 .insp-hide:hover { background: var(--card-hi); color: var(--label); }
 
 /* The strip the hidden side panel leaves at the window edge, VS Code style: a thin column with a
    three-dot grip in the middle. Hold the grip and drag right to bring the panel back. */
-.a5 .side-reveal { position: absolute; z-index: var(--z-panel); left: var(--panel-inset); top: var(--panel-top); bottom: var(--panel-inset); width: 13px; background: color-mix(in srgb, var(--label) 4%, transparent); box-shadow: inset -1px 0 0 var(--sep); cursor: col-resize; transition: background 0.18s ease-out; }
-.a5 .side-reveal:hover { background: var(--card-hi); }
-.a5 .side-reveal::before { content: ""; position: absolute; top: 50%; left: 50%; width: 3px; height: 3px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--label2); box-shadow: 0 -6px 0 var(--label2), 0 6px 0 var(--label2); }
+.a5 .side-reveal, .a5 .insp-reveal { position: absolute; z-index: var(--z-panel); top: var(--panel-top); bottom: var(--panel-inset); width: 13px; background: color-mix(in srgb, var(--label) 4%, transparent); cursor: col-resize; transition: background 0.18s ease-out; }
+.a5 .side-reveal { left: var(--panel-inset); box-shadow: inset -1px 0 0 var(--sep); }
+.a5 .insp-reveal { right: var(--panel-inset); box-shadow: inset 1px 0 0 var(--sep); }
+.a5 .side-reveal:hover, .a5 .insp-reveal:hover { background: var(--card-hi); }
+.a5 .side-reveal::before, .a5 .insp-reveal::before { content: ""; position: absolute; top: 50%; left: 50%; width: 3px; height: 3px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--label2); box-shadow: 0 -6px 0 var(--label2), 0 6px 0 var(--label2); }
 
 .account-chip {
   display: flex;
@@ -446,7 +449,8 @@
 
 /* Trading panel */
 
-.insp-head { flex: none; padding: 12px 12px 0; }
+.insp-head { flex: none; display: flex; align-items: center; gap: var(--space-6); padding: 12px 12px 0; }
+.insp-head > .segs { flex: 1; min-width: 0; }
 .insp-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .a5 .insp-body > .cover { top: 0; z-index: 2; }
 .insp-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -565,14 +569,16 @@
 
 .ticket-new > span { font-size: 11px; font-weight: 500; opacity: 0.85; }
 .ticket-new[aria-disabled="true"] { opacity: var(--alpha-disabled); cursor: default; box-shadow: none; }
-.quick-ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-6); padding-bottom: 10px; }
-.quick-side { padding: 7px 12px; border-radius: calc(13px * var(--rs)); text-align: left; }
+/* Volume sits on a row of its own above the two side buttons: three columns in one row squeezed
+   the price off the buttons. */
+.quick-ticket { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-6); padding-bottom: 10px; }
+.quick-side { min-width: 0; padding: 7px 12px; border-radius: calc(13px * var(--rs)); text-align: left; }
 .quick-side > span { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
-.quick-side > strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.quick-side > strong { display: block; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .quick-side.is-sell { background: var(--down-soft); color: var(--down-t); }
 .quick-side.is-buy { background: var(--up-soft); color: var(--up-t); text-align: right; }
 .quick-side:disabled { opacity: var(--alpha-disabled); }
-.quick-ticket .volume-stepper { align-self: center; display: flex; align-items: center; gap: 4px; padding: 0; border-bottom: 0; }
+.quick-ticket .volume-stepper { grid-column: 1 / -1; order: -1; align-self: center; display: flex; align-items: center; gap: 4px; padding: 0; border-bottom: 0; }
 .quick-ticket .volume-stepper > span { font-size: 10.5px; color: var(--label2); }
 
 /* Floating chart controls */
