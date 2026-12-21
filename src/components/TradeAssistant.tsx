@@ -361,11 +361,6 @@ function TradeSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
     stop: 'A buy stop sits above the ask; a sell stop below the bid.',
   };
 
-  const notes = [
-    ...(targetsBlock ? [targetsBlock] : []),
-    ...(targetsWithoutStop ? ['Targets need a stop loss (set Stop loss above 0).'] : []),
-  ];
-
   return (
     <div className="assistant-section">
       <div className="fgroup assistant-fields">
@@ -409,7 +404,8 @@ function TradeSection({ symbol, venue, canTrade, onOutcome }: SectionProps) {
         buyProblem={tableBuyProblem}
         sellProblem={tableSellProblem}
       />
-      {notes.map((note) => <small key={note} className="assistant-note is-bad" role="alert">{note}</small>)}
+      {targetsBlock && <small className="assistant-note is-bad" role="alert">{targetsBlock}</small>}
+      {!targetsBlock && targetsWithoutStop && <small className="assistant-note">Targets need a stop loss: set Stop loss above 0.</small>}
 
       <div className="assistant-actions">
         <SideButton side="sell" label={sellLabel} price={sellPrice} digits={digits} lots={sellLots} isBusy={busySide === 'sell'} isDisabled={!!sellReason || busySide !== null} reason={sellReason} onPlace={() => void place('sell')} />
