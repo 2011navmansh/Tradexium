@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { formatPrice, formatVolume, roundToStep } from '../../lib/format';
 import { log, session } from '../../lib/session';
 import { playSound } from '../../lib/sounds';
@@ -40,6 +40,26 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
   };
 
   const adjust = (delta: number) => changeVolume(roundToStep(Math.min(volumeMax, Math.max(volumeMin, volume + delta)), volumeStep));
+  // The - and + buttons step once on press and keep stepping while held, so a finger or mouse
+  // that rests on one walks the volume instead of moving it a single step.
+  const latestStep = useRef((_direction: 1 | -1, _isBig: boolean) => {});
+  latestStep.current = (direction, isBig) => adjust(direction * volumeStep * (isBig ? 10 : 1));
+  const timers = useRef<{ delay?: ReturnType<typeof setTimeout>; rate?: ReturnType<typeof setInterval> }>({});
+  const stopStep = () => {
+    if (timers.current.delay) clearTimeout(timers.current.delay);
+    if (timers.current.rate) clearInterval(timers.current.rate);
+    timers.current = {};
+  };
+  useEffect(() => stopStep, []);
+  const beginStep = (direction: 1 | -1) => (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    stopStep();
+    const isBig = event.shiftKey;
+    latestStep.current(direction, isBig);
+    timers.current.delay = setTimeout(() => {
+      timers.current.rate = setInterval(() => latestStep.current(direction, isBig), 90);
+    }, 380);
+  };
 
   return (
     <div className="one-click" onMouseDown={(event) => event.stopPropagation()}>
@@ -48,7 +68,7 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
         <strong>{formatPrice(bid, digits)}</strong>
       </button>
       <div className="one-click-volume">
-        <button onClick={(event) => adjust(event.shiftKey ? -volumeStep * 10 : -volumeStep)} aria-label="Decrease volume">-</button>
+        <button type="button" aria-label="Decrease volume" onPointerDown={beginStep(-1)} onPointerUp={stopStep} onPointerLeave={stopStep} onPointerCancel={stopStep} onBlur={stopStep} onClick={(event) => { if (event.detail === 0) latestStep.current(-1, event.shiftKey); }}>-</button>
         <input
           value={volume}
           type="number"
@@ -56,7 +76,7 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
           aria-label="Volume"
           onChange={(event) => changeVolume(Number(event.target.value) || volumeStep)}
         />
-        <button onClick={(event) => adjust(event.shiftKey ? volumeStep * 10 : volumeStep)} aria-label="Increase volume">+</button>
+        <button type="button" aria-label="Increase volume" onPointerDown={beginStep(1)} onPointerUp={stopStep} onPointerLeave={stopStep} onPointerCancel={stopStep} onBlur={stopStep} onClick={(event) => { if (event.detail === 0) latestStep.current(1, event.shiftKey); }}>+</button>
       </div>
       <button className="one-click-side is-buy" disabled={!canTrade || !!pendingSide || !isQuoted} aria-busy={pendingSide === 'buy'} onClick={() => trade('buy')}>
         <span>{pendingSide === 'buy' && <span className="spinner" aria-hidden />}BUY</span>
