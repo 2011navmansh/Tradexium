@@ -2,6 +2,7 @@ import { useEffect, useState, type PointerEvent as ReactPointerEvent, type RefOb
 import type { MeridianChart } from '@meridian/charts';
 import { formatMoney, formatPrice } from '../../lib/format';
 import { hoverTrade, leaveTrade, togglePinnedTrade } from '../../lib/trade-focus';
+import { NudgeButton } from '../dialogs/TicketParts';
 
 // The draggable price lines the live trade overlay and the backtest overlay draw over a chart.
 
@@ -29,6 +30,9 @@ export interface OverlayLine {
   onClose?: () => void;
   // What the close button does, for its hint; closing a position unless said otherwise.
   closeLabel?: string;
+  // Nudges the level from the label's plus and minus buttons without a drag; the caller sends
+  // the change so the chart and the broker move together.
+  onNudge?: (price: number) => void;
   onMove?: (price: number) => void;
   onDrop?: (price: number) => void;
 }
@@ -63,6 +67,10 @@ interface LineHandleProps {
 export function LineHandle({ line, y, left, width, labelOffset, focus, edit, digits, currency, onStartDrag, onApply, onDiscard }: LineHandleProps) {
   const money = line.moneyAt?.(line.price);
   const group = line.group;
+  // One press walks the level by a whole unit of the instrument (1 for two-digit quotes), ten
+  // steps with Shift; holding a button keeps it stepping and every step is sent at once.
+  const nudgeStep = 10 ** (2 - digits);
+  const nudge = (direction: 1 | -1) => (isBig: boolean) => line.onNudge?.(Number((line.price + direction * (isBig ? nudgeStep * 10 : nudgeStep)).toFixed(digits)));
   return (
     <div
       className={`overlay-line is-${line.role}${line.isPlan ? ' is-plan' : ''}${line.isDraggable ? ' is-draggable' : ''}${line.isLevel ? ' is-level' : ''}${edit ? ' is-edited' : ''}${group ? ' has-group' : ''}${focus ? ` is-${focus}` : ''}`}
@@ -83,6 +91,12 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
         {focus === 'focused' && line.tag && <span className="overlay-tag">{line.tag}</span>}
         {money !== undefined && Number.isFinite(money) && <b className={money > 0 ? 'is-up' : money < 0 ? 'is-down' : ''}>{money > 0 ? '+' : ''}{formatMoney(money)} {currency}</b>}
         <span className="overlay-price">{formatPrice(line.price, digits)}</span>
+        {line.onNudge && (
+          <span className="overlay-nudges" onPointerDown={(event) => event.stopPropagation()}>
+            <NudgeButton glyph="minus" label={`Decrease ${line.label}`} title={`Step ${line.label} down by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(-1)} />
+            <NudgeButton glyph="plus" label={`Increase ${line.label}`} title={`Step ${line.label} up by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(1)} />
+          </span>
+        )}
         {line.ghosts?.map((ghost) => (
           <button key={ghost.kind} type="button" className={`overlay-ghost is-${ghost.kind}`} title={`Drag ${ghost.kind === 'tp' ? 'up or down' : 'away'} to set the ${ghost.kind === 'tp' ? 'take profit' : 'stop loss'}`} onPointerDown={(event) => onStartDrag(ghost.line, event)}>{ghost.kind.toUpperCase()}</button>
         ))}

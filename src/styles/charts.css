@@ -87,6 +87,11 @@
 .overlay-ghost.is-tp:hover { background: var(--up-soft); color: var(--up-t); }
 .overlay-ghost.is-sl:hover { background: var(--down-soft); color: var(--down-t); }
 
+/* The label's plus and minus walk the level in real time; they sit small inside the 22px pill. */
+.overlay-nudges { display: inline-flex; align-items: center; gap: 3px; }
+.overlay-line .nudge { width: 16px; height: 16px; border-radius: calc(8px * var(--rs)); background: var(--fill); color: var(--label2); }
+.overlay-line .nudge:hover { background: var(--card-hi); color: var(--label); }
+
 .overlay-close {
   width: 18px;
   min-height: 18px;

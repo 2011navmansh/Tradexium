@@ -145,6 +145,13 @@
 .ticket-r::-webkit-inner-spin-button { appearance: none; }
 
 .ticket-more { margin: 10px 18px 0; }
+/* The modify dialog's price rows carry plus and minus beside the number, so the native spinners
+   stay out of the way and every press walks the price by a whole unit. */
+.price-field .price-row { display: flex; align-items: center; gap: var(--space-6); }
+.price-field .price-row .nudge { flex: none; }
+.price-field .price-number { flex: 1; min-width: 0; }
+.price-field .price-number::-webkit-inner-spin-button, .price-field .price-number::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.price-field .price-number { -moz-appearance: textfield; appearance: textfield; }
 .ticket-more > summary { padding: 4px 2px; font-size: 12px; font-weight: 600; color: var(--label2); cursor: pointer; list-style-position: inside; }
 .ticket-more > .ticket-card { margin: 6px 0 0; padding: 6px; display: flex; flex-direction: column; gap: var(--space-4); }
 .ticket-group { margin: 14px 18px 0; }

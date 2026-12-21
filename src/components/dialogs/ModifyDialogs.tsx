@@ -11,7 +11,7 @@ import { Dialog } from './Dialog';
 import { Segments } from '../ui/Segments';
 import { Glyph } from '../ui/Glyph';
 import { runBulkTrades } from '../../lib/automation';
-import { openDialog } from '../../lib/workspace';
+import { openDialog, closeDialog } from '../../lib/workspace';
 import { PriceField, ResultView } from './TicketParts';
 import { confirmAction } from '../../lib/confirm';
 
@@ -186,6 +186,7 @@ export function ModifyPositionDialog({ ticket }: ModifyPositionDialogProps) {
         <div className="ticket-head-sub">Profit</div>
         <div className={profit >= 0 ? 'is-profit' : 'is-loss'}>{profit > 0 ? '+' : ''}{formatMoney(profit)} {currency}</div>
       </div>
+      <button type="button" className="tbtn tap icon-button" onClick={closeDialog} aria-label="Close the position window" title="Close"><Glyph name="close" size={14} /></button>
       <span className="kbd">Esc</span>
     </div>
   );
@@ -317,6 +318,7 @@ export function ModifyOrderDialog({ ticket }: ModifyOrderDialogProps) {
             <span className="tag is-orange">{orderType(order.type)?.label} {formatVolume(order.volume)}</span>
           </div>
         </div>
+        <button type="button" className="tbtn tap icon-button" onClick={closeDialog} aria-label="Close the order window" title="Close"><Glyph name="close" size={14} /></button>
         <span className="kbd">Esc</span>
       </div>
     ) : undefined}>

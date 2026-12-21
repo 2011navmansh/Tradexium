@@ -14,10 +14,18 @@ interface PriceFieldProps {
 }
 
 export function PriceField({ label, value, digits, onChange }: PriceFieldProps) {
+  // One press walks the price by a whole unit of the instrument (1 for two-digit quotes like gold),
+  // ten steps with Shift, and holding a button keeps it stepping.
+  const step = 10 ** (2 - digits);
+  const nudge = (direction: 1 | -1, isBig: boolean) => onChange(Math.max(0, Number((value + direction * (isBig ? step * 10 : step)).toFixed(digits))));
   return (
-    <label className="field">
+    <label className="field price-field">
       <span>{label}</span>
-      <input className="plain" type="number" step={10 ** -digits} min={0} value={value || ''} placeholder="None" onChange={(event) => onChange(Number(event.target.value) || 0)} />
+      <span className="price-row">
+        <NudgeButton glyph="minus" label={`Decrease ${label}`} title={`Step ${label.toLowerCase()} down by ${step} — hold to keep stepping, Shift for ten steps`} onStep={(isBig) => nudge(-1, isBig)} />
+        <input className="plain price-number" type="number" step={step} min={0} value={value || ''} placeholder="None" onChange={(event) => onChange(Number(event.target.value) || 0)} />
+        <NudgeButton glyph="plus" label={`Increase ${label}`} title={`Step ${label.toLowerCase()} up by ${step} — hold to keep stepping, Shift for ten steps`} onStep={(isBig) => nudge(1, isBig)} />
+      </span>
     </label>
   );
 }
