@@ -4,6 +4,7 @@ import { log, session } from '../../lib/session';
 import { playSound } from '../../lib/sounds';
 import { useVenue } from '../../lib/trading-venue';
 import { useStore } from '../../lib/store';
+import { workspace } from '../../lib/workspace';
 
 interface QuickTradePanelProps {
   bid: number | undefined;
@@ -19,9 +20,14 @@ interface QuickTradePanelProps {
 // Sell and buy at market with a volume between them, on the chart. The live One-Click panel and
 // the backtest's panel are the same strip over different brokers.
 export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volumeStep, canTrade, onTrade }: QuickTradePanelProps) {
-  const [volume, setVolume] = useState(0.1);
+  // The volume starts from the saved default and stays there until the trader changes it, so
+  // every strip and ticket opens on the last lot size chosen.
+  const defaultVolume = useStore(workspace, (state) => state.defaultVolume);
+  const [volume, setVolume] = useState(() => roundToStep(Math.min(volumeMax, Math.max(volumeMin, defaultVolume)), volumeStep));
   const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
   const isQuoted = bid !== undefined && ask !== undefined;
+
+  const changeVolume = (value: number) => { setVolume(value); workspace.set({ defaultVolume: value }); };
 
   const trade = async (side: 'buy' | 'sell') => {
     playSound('click');
@@ -33,7 +39,7 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
     }
   };
 
-  const adjust = (delta: number) => setVolume(roundToStep(Math.min(volumeMax, Math.max(volumeMin, volume + delta)), volumeStep));
+  const adjust = (delta: number) => changeVolume(roundToStep(Math.min(volumeMax, Math.max(volumeMin, volume + delta)), volumeStep));
 
   return (
     <div className="one-click" onMouseDown={(event) => event.stopPropagation()}>
@@ -48,7 +54,7 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
           type="number"
           step={volumeStep}
           aria-label="Volume"
-          onChange={(event) => setVolume(Number(event.target.value) || volumeStep)}
+          onChange={(event) => changeVolume(Number(event.target.value) || volumeStep)}
         />
         <button onClick={(event) => adjust(event.shiftKey ? volumeStep * 10 : volumeStep)} aria-label="Increase volume">+</button>
       </div>

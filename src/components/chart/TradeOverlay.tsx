@@ -246,12 +246,13 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   }
   const quoteFor = (side: 'buy' | 'sell') => (side === 'buy' ? tick?.bid : tick?.ask) ?? 0;
   const modifyPosition = (position: Position, kind: 'sl' | 'tp', price = kind === 'sl' ? position.sl : position.tp): OverlayLine => ({
-    id: `pos-${position.ticket}-${kind}`, role: kind === 'sl' ? 'stop' : 'target', price, label: kind === 'sl' ? 'Stop loss' : 'Take profit', isDraggable: canTrade, isLevel: true,
+    id: `pos-${position.ticket}-${kind}`, role: kind === 'sl' ? 'stop' : 'target', price, label: kind === 'sl' ? 'Stop loss' : 'Take profit', isDraggable: canTrade && !isOrderWindowOpen, isLevel: true,
     group: positionGroup(position.ticket), tag: `#${position.ticket}`,
     title: `#${position.ticket} ${position.side} ${formatVolume(position.volume)} ${kind === 'sl' ? 'stop loss' : 'take profit'}`,
     moneyAt: positionMoney(position),
-    onNudge: (value) => { modifyPosition(position, kind, value).onDrop?.(value); },
-    onDrop: (value) => sendLevel(`pos-${position.ticket}-${kind}`, value, validateDrag({ kind, side: position.side, price: value, reference: quoteFor(position.side) }), async (next) => {
+    // While the order window composes a new trade, the old levels stay on show but locked.
+    onNudge: isOrderWindowOpen ? undefined : (value) => { modifyPosition(position, kind, value).onDrop?.(value); },
+    onDrop: isOrderWindowOpen ? undefined : (value) => sendLevel(`pos-${position.ticket}-${kind}`, value, validateDrag({ kind, side: position.side, price: value, reference: quoteFor(position.side) }), async (next) => {
       playSound('click');
       const result = await venue.sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: kind === 'sl' ? next : position.sl, tp: kind === 'tp' ? next : position.tp });
       log(`#${position.ticket} ${kind} to ${formatPrice(next, digits)}: ${result.isSuccess ? 'done' : result.comment}`, 'Trades');
@@ -286,8 +287,8 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     label: `${isBacktesting ? 'SIM ' : ''}${position.side.toUpperCase()} ${formatVolume(position.volume)}`,
     title: `${isBacktesting ? 'Simulated backtest position ' : ''}#${position.ticket} ${position.comment}`.trim(),
     moneyAt: () => position.profit + position.swap,
-    ghosts: canTrade ? (['tp', 'sl'] as const).filter((kind) => !(kind === 'sl' ? position.sl : position.tp)).map((kind) => ({ kind, line: modifyPosition(position, kind, position.priceOpen) })) : [],
-    onClose: canTrade ? () => closeFromChart(position) : undefined,
+    ghosts: canTrade && !isOrderWindowOpen ? (['tp', 'sl'] as const).filter((kind) => !(kind === 'sl' ? position.sl : position.tp)).map((kind) => ({ kind, line: modifyPosition(position, kind, position.priceOpen) })) : [],
+    onClose: canTrade && !isOrderWindowOpen ? () => closeFromChart(position) : undefined,
   });
   const modifyOrder = (order: Order, kind: 'price' | 'sl' | 'tp'): OverlayLine => {
     const definition = orderType(order.type)!;
@@ -295,16 +296,16 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     const price = kind === 'price' ? order.priceOpen : kind === 'sl' ? order.sl : order.tp;
     const id = `ord-${order.ticket}-${kind}`;
     return {
-      id, role: kind === 'price' ? 'pending' : kind === 'sl' ? 'stop' : 'target', price, isDraggable: canTrade, isLevel: kind !== 'price',
+      id, role: kind === 'price' ? 'pending' : kind === 'sl' ? 'stop' : 'target', price, isDraggable: canTrade && !isOrderWindowOpen, isLevel: kind !== 'price',
       group: orderGroup(order.ticket), tag: `#${order.ticket}`,
       label: kind === 'price' ? `${isBacktesting ? 'SIM ' : ''}${definition.label} ${formatVolume(order.volume)}` : kind === 'sl' ? 'Stop loss' : 'Take profit',
       title: `${isBacktesting ? 'Simulated backtest order' : 'Order'} #${order.ticket}`,
       moneyAt: kind === 'price' || moneyPerUnit === null ? undefined : (value) => moneyAt(side, order.priceOpen, order.volume, value, moneyPerUnit),
-      ghosts: kind === 'price' && canTrade ? (['sl', 'tp'] as const).filter((level) => level === 'sl' ? !order.sl : !order.tp).map((level) => ({ kind: level, line: modifyOrder(order, level) })) : undefined,
-      onNudge: kind === 'price'
+      ghosts: kind === 'price' && canTrade && !isOrderWindowOpen ? (['sl', 'tp'] as const).filter((level) => level === 'sl' ? !order.sl : !order.tp).map((level) => ({ kind: level, line: modifyOrder(order, level) })) : undefined,
+      onNudge: isOrderWindowOpen ? undefined : kind === 'price'
         ? (value) => { void venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: value, sl: order.sl, tp: order.tp, expiration: order.expiration }).then((result) => log(`Order #${order.ticket} price to ${formatPrice(value, digits)}: ${result.isSuccess ? 'done' : result.comment}`, 'Trades')); }
         : (value) => { modifyOrder(order, kind).onDrop?.(value); },
-      onDrop: (value) => {
+      onDrop: isOrderWindowOpen ? undefined : (value) => {
         const error = validateDrag({ kind, side, price: value, reference: order.priceOpen });
         const apply = async (next: number) => {
           const result = await venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: kind === 'price' ? next : order.priceOpen, sl: kind === 'sl' ? next : order.sl, tp: kind === 'tp' ? next : order.tp, expiration: order.expiration });
@@ -318,6 +319,8 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   };
   // The running trades and their orders stay on the chart while the order window composes a new
   // one: the draft is drawn beside them, not instead of them, so the old levels never disappear.
+  // While the window is open the old pills stay visible but locked — no dragging, nudging, closing
+  // or SL/TP ghosts — so composing a new order never disturbs what is already running.
   for (const position of positions.filter((item) => item.symbol === symbol)) {
     lines.push(entryLine(position));
     for (const kind of ['sl', 'tp'] as const) {

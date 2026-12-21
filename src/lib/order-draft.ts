@@ -47,7 +47,7 @@ export const orderDraft = new Store<OrderDraft>({
   type: 'buy',
   side: 'buy',
   kind: 'market',
-  volume: 0.1,
+  volume: 0.01,
   price: 0,
   stopLimitPrice: 0,
   sl: 0,

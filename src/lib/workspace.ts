@@ -243,6 +243,8 @@ export interface WorkspaceState {
   isTradeDrawingToolbarShown: boolean;
   isOneClickEnabled: boolean;
   hasAcceptedOneClick: boolean;
+  // The lot size new orders and the one-click tickets start from; the trader's last choice, saved.
+  defaultVolume: number;
   // Analysis mode swaps the terminal chrome for a chart-first layout. Accounts, copiers, signals
   // and automation keep running; only the controls that place or change trades are withdrawn.
   isAnalysisMode: boolean;
@@ -331,6 +333,7 @@ function initialState(): WorkspaceState {
     isTradeDrawingToolbarShown: false,
     isOneClickEnabled: false,
     hasAcceptedOneClick: false,
+    defaultVolume: 0.01,
     isAnalysisMode: false,
     hasTradingAccount: false,
     isAnalysisPositionsShown: false,
@@ -354,6 +357,7 @@ function initialState(): WorkspaceState {
       const restored = { ...defaults, ...saved, ...charts, page, market, marketTabIds, drawingSync, dock: restoreDockLayout(saved.dock), look: restoreLook(saved.look), panelWidths: restorePanelWidths(saved.panelWidths), sideTab: sideTabs.find((candidate) => candidate.key === saved.sideTab)?.key ?? defaults.sideTab, inspectorTab: inspectorTabs.find((candidate) => candidate.key === saved.inspectorTab)?.key ?? defaults.inspectorTab, settingsSection: settingsSections.find((candidate) => candidate.key === saved.settingsSection)?.key ?? defaults.settingsSection, toolboxTab: saved.toolboxTab === 'journal' || tradeLists.some((candidate) => candidate.key === saved.toolboxTab) ? saved.toolboxTab as ToolboxTab : defaults.toolboxTab, replayMode, replaySpeed, hasTradingAccount: typeof saved.hasTradingAccount === 'boolean' ? saved.hasTradingAccount : true, profiles: restoreProfiles(saved.profiles), templates: restoreTemplates(saved.templates), dialog: null, depthSymbol: null, tool: 'cursor' as const, isChartMaximized: false, isBacktestMode: false };
       if (!restored.profiles.some((profile) => profile.name === restored.activeProfile)) restored.activeProfile = 'Default';
       if (!restored.profiles.some((profile) => profile.name === 'Default')) restored.profiles = [captureProfile(restored, 'Default'), ...restored.profiles];
+      if (typeof restored.defaultVolume !== 'number' || !(restored.defaultVolume > 0)) restored.defaultVolume = defaults.defaultVolume;
       if (saved.defaultChartSettings === undefined) delete restored.defaultChartSettings;
       else restored.defaultChartSettings = restoreSettings(saved.defaultChartSettings);
       if (typeof saved.defaultChartTheme !== 'string') delete restored.defaultChartTheme;

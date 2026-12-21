@@ -8,7 +8,7 @@ import { log, session } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { activeChart, inspectorTabs, openDialog, tradeLists, workspace } from '../../lib/workspace';
 import { canTradeSymbol } from '../../../shared/feeds';
-import { formatMoneyIn, formatPrice, formatVolume } from '../../lib/format';
+import { formatMoneyIn, formatPrice, formatVolume, roundToStep } from '../../lib/format';
 import { VolumeStepper } from '../dialogs/TicketParts';
 import { DepthOfMarket } from '../DepthOfMarket';
 import { ExposureTab, HistoryTab, JournalTab, OrdersList, PositionsList, TradeTools } from '../Toolbox';
@@ -88,12 +88,16 @@ function QuickTicket({ symbol, isOff }: QuickTicketProps) {
   const venue = useVenue(false);
   const tick = venue.quotes[symbol];
   const spec = useStore(session, (state) => state.symbols[symbol]);
-  const [volume, setVolume] = useState(0.1);
-  const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
   const digits = spec?.digits ?? 5;
   const step = spec?.volumeStep && spec.volumeStep > 0 ? spec.volumeStep : 0.01;
   const minVolume = spec?.volumeMin && spec.volumeMin > 0 ? spec.volumeMin : 0.01;
   const maxVolume = spec?.volumeMax && spec.volumeMax > 0 ? spec.volumeMax : 100;
+  // The volume starts from the saved default and stays there until the trader changes it, so
+  // every strip and ticket opens on the last lot size chosen.
+  const defaultVolume = useStore(workspace, (state) => state.defaultVolume);
+  const [volume, setVolume] = useState(() => roundToStep(Math.min(maxVolume, Math.max(minVolume, defaultVolume)), step));
+  const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
+  const changeVolume = (value: number) => { setVolume(value); workspace.set({ defaultVolume: value }); };
   const isBlocked = isOff || !venue.canTrade || !!pendingSide || !tick;
   const trade = async (side: 'buy' | 'sell') => {
     setPendingSide(side);
@@ -110,7 +114,7 @@ function QuickTicket({ symbol, isOff }: QuickTicketProps) {
         <span>SELL</span>
         <strong>{tick ? formatPrice(tick.bid, digits) : '-'}</strong>
       </button>
-      <VolumeStepper label={spec?.volumeStep && spec.contractSize === 1 ? 'Size' : 'Lots'} volume={volume} step={step} minVolume={minVolume} maxVolume={maxVolume} onChange={setVolume} />
+      <VolumeStepper label={spec?.volumeStep && spec.contractSize === 1 ? 'Size' : 'Lots'} volume={volume} step={step} minVolume={minVolume} maxVolume={maxVolume} onChange={changeVolume} />
       <button type="button" className="tap quick-side is-buy" disabled={isBlocked} aria-busy={pendingSide === 'buy'} onClick={() => void trade('buy')}>
         <span>BUY</span>
         <strong>{tick ? formatPrice(tick.ask, digits) : '-'}</strong>
