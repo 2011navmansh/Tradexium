@@ -96,7 +96,6 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
         {line.onNudge && (
           <span className="overlay-nudges" onPointerDown={(event) => event.stopPropagation()}>
             <NudgeButton glyph="minus" label={`Decrease ${line.label}`} title={`Step ${line.label} down by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(-1)} />
-            <NudgeButton glyph="plus" label={`Increase ${line.label}`} title={`Step ${line.label} up by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(1)} />
           </span>
         )}
         <span className="overlay-chip">
@@ -129,6 +128,11 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
             </span>
           )}
         </span>
+        {line.onNudge && (
+          <span className="overlay-nudges" onPointerDown={(event) => event.stopPropagation()}>
+            <NudgeButton glyph="plus" label={`Increase ${line.label}`} title={`Step ${line.label} up by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(1)} />
+          </span>
+        )}
       </span>
     </div>
   );
