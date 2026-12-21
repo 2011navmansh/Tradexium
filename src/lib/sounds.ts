@@ -1,6 +1,7 @@
 // The cues the terminal plays: the alarm for a fired price alert, the chime for an order that
-// filled or a position the trade server closed on its stop or target, and the click for the
-// trader's own taps — the one-click buy and sell buttons and setting or modifying SL and TP.
+// filled — a pending order reaching its entry or a trade the trader placed — and the click for
+// the trader's own taps: the one-click buy and sell buttons, setting or modifying SL and TP, and
+// cancelling an order or exiting a trade.
 // The URLs are built from import.meta.url so Vite bundles the sounds as assets and plain node
 // test runs can import this file without a module loader for audio.
 const urls = {

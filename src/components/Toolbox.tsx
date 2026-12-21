@@ -128,8 +128,8 @@ function PositionCard({ position, onMenu }: PositionCardProps) {
             <div><dt>Note</dt><dd>{position.comment || `#${position.ticket}`}</dd></div>
           </dl>
           <div className="pcard-actions">
-            <button type="button" className="tap pcard-action is-close" disabled={isClosing} aria-label={`Close ${position.symbol} ${position.side} ${formatVolume(position.volume)}`} onClick={() => void closePosition(position).then(report('close'))}>{isClosing ? <span className="busy" aria-hidden /> : 'Close'}</button>
-            <button type="button" className="tap pcard-action" disabled={isClosing || !canHalve} title={canHalve ? `Close ${formatVolume(half)} and keep the rest open` : 'The position is too small to close half of it'} onClick={() => void closePosition(position, half).then(report('close half of'))}>Half</button>
+            <button type="button" className="tap pcard-action is-close" disabled={isClosing} aria-label={`Close ${position.symbol} ${position.side} ${formatVolume(position.volume)}`} onClick={() => { playSound('click'); void closePosition(position).then(report('close')); }}>{isClosing ? <span className="busy" aria-hidden /> : 'Close'}</button>
+            <button type="button" className="tap pcard-action" disabled={isClosing || !canHalve} title={canHalve ? `Close ${formatVolume(half)} and keep the rest open` : 'The position is too small to close half of it'} onClick={() => { playSound('click'); void closePosition(position, half).then(report('close half of')); }}>Half</button>
             <button type="button" className="tap pcard-action is-wide" disabled={isClosing || isAtBreakEven} title="Move the stop loss to the entry price" onClick={() => { playSound('click'); void sendOrder({ action: 'sltp', symbol: position.symbol, position: position.ticket, sl: position.priceOpen, tp: position.tp }, `Break-even #${position.ticket}`).then(report('break-even')); }}>Break-even</button>
             <button type="button" className="tap pcard-action" onClick={() => openDialog({ kind: 'modifyPosition', ticket: position.ticket })}>Modify</button>
             <button type="button" className="tap pcard-action is-icon" aria-label={`More actions for ${position.symbol} #${position.ticket}`} title="More actions" onClick={onMenu}><Glyph name="more" /></button>
@@ -151,6 +151,7 @@ function OrderCard({ order, onMenu }: OrderCardProps) {
   const focus = useTradeFocus(orderGroup(order.ticket));
   const distance = order.priceCurrent ? Math.abs(order.priceOpen - order.priceCurrent) / pipOf(digits) : null;
   const cancel = async () => {
+    playSound('click');
     const result = await sendOrder({ action: 'remove', order: order.ticket });
     if (!result.isSuccess) log(`delete order #${order.ticket} failed: ${result.comment}`, 'Trades');
   };
@@ -199,7 +200,7 @@ function reverse(position: Position): void {
 function positionItems(position: Position, positions: readonly Position[], orders: readonly Order[], account: Account | null): MenuItem[] {
   return [
     { label: 'New Order', shortcut: 'F9', action: () => openDialog({ kind: 'order', symbol: position.symbol }) },
-    { label: 'Close Position', action: () => void closePosition(position) },
+    { label: 'Close Position', action: () => { playSound('click'); void closePosition(position); } },
     { label: 'Close By...', isDisabled: !account?.isHedging || account?.isFifo !== false || !positions.some((other) => other.symbol === position.symbol && other.side !== position.side), action: () => openDialog({ kind: 'closeBy', ticket: position.ticket }) },
     { label: 'Modify or Delete', action: () => openDialog({ kind: 'modifyPosition', ticket: position.ticket }) },
     { label: 'Manage (trailing, break-even, partials)...', action: () => openDialog({ kind: 'manage', ticket: position.ticket }) },
@@ -234,7 +235,7 @@ export function OrdersList() {
     event.stopPropagation();
     openContextMenu(event, [
       { label: 'Modify Order', action: () => openDialog({ kind: 'modifyOrder', ticket: order.ticket }) },
-      { label: 'Delete Order', action: () => void sendOrder({ action: 'remove', order: order.ticket }) },
+      { label: 'Delete Order', action: () => { playSound('click'); void sendOrder({ action: 'remove', order: order.ticket }); } },
       { label: '', isSeparator: true },
       { label: 'Delete All Pending Orders', action: () => askThen('deletePending', positions, orders) },
     ]);

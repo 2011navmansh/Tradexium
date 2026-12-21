@@ -260,10 +260,11 @@ export function closePosition(position: Position, volume = position.volume): Pro
 // Every link normalises order states to the same numbers, and 4 is a filled order.
 const ORDER_STATE_FILLED = 4;
 
-// The filled chime: a pending order reaching its entry, a fresh market order that is already
-// filled, or a position the trade server closed on its own stop or target. A close this window
-// asked for is tracked as a pending trade, so it stays quiet. An empty previous state is the
-// first sync after a sign-in, which is not an event worth a sound.
+// The filled chime sounds only when an order is filled: a pending order reaching its entry, or a
+// fresh market order that is already filled (a trade the trader placed). A close this window asked
+// for is tracked as a pending trade, so it stays quiet. A position the trade server closed on its
+// own stop or target is an exit, so it sounds the normal click instead of the chime. An empty
+// previous state is the first sync after a sign-in, which is not an event worth a sound.
 function announceOrderFills(previous: SessionState, orders: Order[], positions: Position[]): void {
   if (!previous.orders.length && !previous.positions.length) return;
   const openTickets = new Set(positions.map((position) => position.ticket));
@@ -276,7 +277,8 @@ function announceOrderFills(previous: SessionState, orders: Order[], positions: 
     return !type.isPending && order.state === ORDER_STATE_FILLED;
   });
   const closed = previous.positions.some((old) => !openTickets.has(old.ticket) && !askedFor.has(old.ticket));
-  if (filled || closed) playSound('orderFilled');
+  if (filled) playSound('orderFilled');
+  else if (closed) playSound('click');
 }
 
 export function startSession(): void {
