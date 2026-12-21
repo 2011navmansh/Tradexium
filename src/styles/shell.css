@@ -897,8 +897,10 @@
 .tree-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tree-detail { font-size: 11.5px; color: var(--label2); text-transform: capitalize; }
 
-.has-window-buttons :is(.side-top, .trade-header) { -webkit-app-region: drag; }
-.has-window-buttons :is(.side-top, .trade-header) > * { -webkit-app-region: no-drag; }
+/* The window moves only from its top band: the trade header (symbol and price) and, on the other
+   pages, the top bar. Panel tops are content, so they no longer take hold of the window. */
+.has-window-buttons .trade-header { -webkit-app-region: drag; cursor: grab; }
+.has-window-buttons .trade-header > * { -webkit-app-region: no-drag; }
 /* The price is read, not pressed: its row is the widest place to take hold of the window. */
 .has-window-buttons .trade-header > .trade-price { -webkit-app-region: drag; }
 

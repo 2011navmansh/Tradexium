@@ -265,7 +265,8 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
         </div>
       </div>
       <div className="ow-head-btns">
-        <button type="button" className="tbtn tap icon-button" onClick={closeDialog} aria-label="Close the order window" title="Close"><Glyph name="close" size={14} /></button>
+        {/* The press stops here so the header's drag never competes with the close. */}
+        <button type="button" className="tbtn tap icon-button" onPointerDown={(event) => event.stopPropagation()} onClick={closeDialog} aria-label="Close the order window" title="Close"><Glyph name="close" size={14} /></button>
       </div>
     </div>
   );
