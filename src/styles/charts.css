@@ -178,11 +178,11 @@
 .chart-link { border-radius: calc(var(--radius-tag) * var(--rs)); background: var(--glass); box-shadow: var(--glass-edge-s); }
 
 /* The drawing rail: the chart package's toolbar, mounted once in the floating glass strip. */
-.drawing-rail .mc-rail { position: static; width: 54px; gap: 3px; padding: 6px 0; background: transparent; border: 0; }
-.drawing-rail .mc-btn { width: 45px; height: 45px; border-radius: calc(var(--radius-control) * var(--rs)); color: var(--label); }
+.drawing-rail .mc-rail { position: static; width: 48px; gap: 2px; padding: 4px 0; background: transparent; border: 0; }
+.drawing-rail .mc-btn { width: 38px; height: 38px; border-radius: calc(var(--radius-control) * var(--rs)); color: var(--label); }
 .drawing-rail .mc-btn:hover, .drawing-rail .mc-btn.is-active { background: var(--card-hi); }
-.drawing-rail .mc-btn svg { width: 27px; height: 27px; }
-.drawing-rail .mc-rail-sep { width: 30px; background: var(--sep); }
+.drawing-rail .mc-btn svg { width: 22px; height: 22px; }
+.drawing-rail .mc-rail-sep { width: 32px; background: var(--sep); }
 
 /* A chart tab in its own always-on-top window. Lite is the chart and nothing else: a strip drops
    from the top edge while the pointer is there. Full has the toolbar and the drawing tools. */
