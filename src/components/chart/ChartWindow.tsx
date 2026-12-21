@@ -33,6 +33,7 @@ import { SigningIn } from '../ui/SigningIn';
 import { pineScriptsReady } from '../../lib/pine/pine-scripts';
 import { activeBacktest, backtest, useIsBacktestingChart } from '../../lib/backtest/runtime';
 import { ChartStatus } from './ChartStatus';
+import { ChartLoading } from './ChartLoading';
 import { netOf } from '../../lib/backtest/stats';
 
 interface ChartWindowProps {
@@ -80,6 +81,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const cell = useRef<HTMLDivElement>(null);
   const look = useStore(workspace, (state) => state.look);
   const [instance, setInstance] = useState<MeridianChart | null>(null);
+  // The loading veil runs from the first market request until the ready promise resolves.
+  const [isLoading, setIsLoading] = useState(true);
   const tool = useStore(workspace, (state) => state.tool);
   const appTheme = useStore(themeStore, (state) => state.theme);
   // The chart's own theme may be an imported one, re-registered or removed by an import.
@@ -239,6 +242,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       saveIndicators();
       saveDrawings();
       setInstance(meridian);
+      setIsLoading(true);
+      void meridian.ready().then(() => setIsLoading(false));
       void followReplay(chartRef.current.id);
     });
     return () => {
@@ -299,7 +304,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     if (!instance || market.current === key) return;
     market.current = key;
     const id = chart.id;
-    void instance.setMarket(chart.symbol, toChartTimeframe(chart.timeframe), chartTitle(chart, descriptionOf(chart.symbol))).then(() => followReplay(id));
+    setIsLoading(true);
+    void instance.setMarket(chart.symbol, toChartTimeframe(chart.timeframe), chartTitle(chart, descriptionOf(chart.symbol))).then(() => { followReplay(id); setIsLoading(false); });
     followDateRange(id);
   }, [instance, chart.symbol, chart.timeframe]);
 
@@ -399,6 +405,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
+      <ChartLoading visible={isLoading} />
       <ChartStatus chartId={chart.id} isActive={isActive} isBacktesting={isBacktesting} />
       {isBacktesting && <TradeMarks controller={instance} symbol={chart.symbol} />}
       {isBacktesting && <WatchLines symbol={chart.symbol} controller={instance} />}

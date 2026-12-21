@@ -766,6 +766,8 @@ export class MeridianChart {
     // screen, so a new symbol or any timeframe change sends every scale back to fitting its data.
     if (isNewSymbol || isTimeframeChanged) this.resetView();
     this.readyPromise = this.load().then(async () => {
+      // A new market or timeframe lands with every scale refit, even if the load took its time.
+      if (isNewSymbol || isTimeframeChanged) this.resetView();
       if (kept && this.replay === kept && kept.time !== null) await this.pageReplayTo(kept.time);
     });
     return this.readyPromise;

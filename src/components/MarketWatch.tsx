@@ -99,6 +99,7 @@ function QuoteRow({ quote: tick, point, title, digits, symbol, direction, descri
       aria-pressed={isSelected}
       title={title}
       onMouseDown={onSelect}
+      onClick={onOpen}
       onDoubleClick={onOpen}
       onContextMenu={onMenu}
       draggable
