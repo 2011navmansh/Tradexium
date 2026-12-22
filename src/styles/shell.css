@@ -149,14 +149,67 @@
 /* Trade header: the instrument and its price, large, above the chart. */
 
 .trade-header {
+  position: relative;
   flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-16);
   height: 100px;
   padding: 16px 16px 0 calc(var(--under) + 14px);
 }
 
 .app[data-under="on"] .trade-header { padding-left: calc(var(--under) + 14px); }
-.app[data-mode="trade"] .trade-header { padding-right: calc(var(--cw, 0px) + 28px); }
-.trade-header > .symbol-button { max-width: 100%; flex-wrap: wrap; height: 30px; overflow: hidden; }
+.trade-quote { flex: none; min-width: 0; max-width: 100%; }
+.trade-header .trade-quote > .symbol-button { max-width: 100%; flex-wrap: wrap; height: 30px; overflow: hidden; }
+
+/* The open workspaces beside the quote, as a strip of browser-style tabs in the top bar's glass.
+   It takes the room the control cluster leaves and scrolls sideways once the tabs no longer fit. */
+.trade-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 42px;
+  margin: -3px calc(var(--cw, 0px) + 28px) 0 0;
+  padding: 4px;
+  border-radius: calc(var(--radius-card) * var(--rs));
+}
+.trade-tabs .chart-bar { gap: 2px; }
+.trade-tabs .chart-bar-tabs { flex: 1; gap: 2px; padding: 1px; }
+.trade-tabs .wtab { flex: 0 1 auto; min-width: 84px; max-width: 220px; border-radius: calc(var(--radius-field) * var(--rs)); transition: background-color 0.16s ease-out, box-shadow 0.16s ease-out, color 0.16s ease-out; }
+.trade-tabs .wtab:not(.is-on):hover { background: var(--card); }
+.trade-tabs .wtab.is-on {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tab-color, var(--accent-ink)) 24%, var(--card-hi)), color-mix(in srgb, var(--tab-color, var(--accent-ink)) 10%, var(--card)));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px color-mix(in srgb, var(--tab-color, var(--accent-ink)) 32%, var(--sep)), 0 2px 6px rgba(0, 0, 0, 0.24);
+}
+.trade-tabs .wtab.is-drag { background: var(--fill); box-shadow: var(--thumb-shadow); }
+.trade-tabs .wtab .wmain { padding-right: 8px; transition: padding-right 0.16s ease-out; }
+.trade-tabs .wtab.is-on .wmain { padding-right: 28px; }
+.trade-tabs .wtab:hover .wmain, .trade-tabs .wtab:focus-within .wmain { padding-right: 50px; }
+.trade-tabs .wtab .wdot { width: 7px; height: 7px; border-radius: 50%; transition: box-shadow 0.16s ease-out; }
+.trade-tabs .wtab.is-on .wdot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--tab-color, var(--accent-ink)) 26%, transparent); }
+.trade-tabs .wname { font-weight: 500; letter-spacing: -0.006em; color: var(--label2); transition: color 0.16s ease-out; }
+.trade-tabs .wtab:hover .wname, .trade-tabs .wtab.is-on .wname { color: var(--label); }
+.trade-tabs .wtab.is-on .wname { font-weight: 600; }
+.trade-tabs .wtab .wx {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  transform: translateY(-50%);
+  background: transparent;
+  transition: width 0.16s ease-out, opacity 0.14s ease-out, background-color 0.12s ease-out, color 0.12s ease-out;
+}
+.trade-tabs .wtab .wx.wx-close { right: 6px; opacity: 0; }
+.trade-tabs .wtab .wx.wx-manage { right: 28px; width: 0; opacity: 0; }
+.trade-tabs .wtab.is-on .wx.wx-close, .trade-tabs .wtab:hover .wx.wx-close, .trade-tabs .wtab:focus-within .wx.wx-close { opacity: 1; }
+.trade-tabs .wtab:hover .wx.wx-manage, .trade-tabs .wtab:focus-within .wx.wx-manage, .trade-tabs .wx.wx-manage[aria-expanded="true"] { width: 20px; opacity: 1; }
+.trade-tabs .wtab .wx:hover { background: color-mix(in srgb, var(--label) 14%, transparent); color: var(--label); }
+.trade-tabs .chart-bar > .icon-button { width: 32px; height: 32px; border-radius: calc(var(--radius-field) * var(--rs)); color: var(--label2); }
+.trade-tabs .chart-bar > .icon-button:hover { background: var(--card-hi); color: var(--label); }
 /* The name keeps its width (it only gives way to the header itself); the description takes what is
    left. */
 .trade-header .symbol-button-name { flex: none; max-width: calc(100% - 28px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

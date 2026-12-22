@@ -269,6 +269,7 @@ function TabLabel({ tab, index, charts, popout, isActive, isDropBefore, onDragDo
       role="listitem"
       className={classes}
       data-tab-id={tab.id}
+      style={{ '--tab-color': workspaceColorOf(tab, index).value } as CSSProperties}
       title={count > 1 ? `${hint} ${count} charts.` : hint}
       draggable
       onDragStart={(event) => {
@@ -302,16 +303,16 @@ function TabLabel({ tab, index, charts, popout, isActive, isDropBefore, onDragDo
         {popout && <Icon name="popout" size={12} />}
         {count > 1 && <LayoutIcon layout={tab.layout} size={12} />}
       </button>
-      <button type="button" className="wx tap" aria-label={`Manage ${name}`} aria-expanded={isManaging} title="Manage this workspace" draggable={false} onClick={() => setIsManaging((open) => !open)}><Icon name="more" size={13} /></button>
-      <button type="button" className="wx tap" aria-label={`Close ${name}`} title="Close" draggable={false} onClick={() => closeWorkspace(tab.id)}><Icon name="close" size={12} /></button>
+      <button type="button" className="wx wx-manage tap" aria-label={`Manage ${name}`} aria-expanded={isManaging} title="Manage this workspace" draggable={false} onClick={() => setIsManaging((open) => !open)}><Icon name="more" size={13} /></button>
+      <button type="button" className="wx wx-close tap" aria-label={`Close ${name}`} title="Close" draggable={false} onClick={() => closeWorkspace(tab.id)}><Icon name="close" size={12} /></button>
       {isManaging && <WorkspaceMenu anchor={anchor} initial={{ kind: 'manage', tabId: tab.id }} placement="below-start" onClose={() => setIsManaging(false)} />}
     </div>
   );
 }
 
-// The open workspaces as tabs, in the modes that have a top bar. The strip takes tabs dropped on
-// it, from itself (reordering) or from a pop-out window's handle (docking), in front of the tab
-// under the pointer.
+// The open workspaces as tabs, in the top bar (Analysis and Backtest) or in the Trade header's
+// glass rail. The strip takes tabs dropped on it, from itself (reordering) or from a pop-out
+// window's handle (docking), in front of the tab under the pointer.
 export function TabBar() {
   const tabs = useStore(workspace, marketTabs);
   const shownTabId = useStore(workspace, (state) => activeTab(state)?.id);
@@ -360,7 +361,16 @@ export function TabBar() {
         dockTab(id, targetOf(event));
       }}
     >
-      <div className="chart-bar-tabs" role="list" aria-label="Workspaces">
+      <div
+        className="chart-bar-tabs"
+        role="list"
+        aria-label="Workspaces"
+        onWheel={(event) => {
+          const strip = event.currentTarget;
+          if (Math.abs(event.deltaY) <= Math.abs(event.deltaX) || strip.scrollWidth <= strip.clientWidth) return;
+          strip.scrollLeft += event.deltaY;
+        }}
+      >
         {tabs.map((candidate, index) => (
           <TabLabel
             key={candidate.id}

@@ -1,6 +1,6 @@
 # Workspace tabs
 
-The strip of open workspaces in the top bar, in the modes that have a top bar (Analysis and Backtest): one `.wtab` per workspace, in a `role="tablist"`. Trade mode has no top bar, so it uses the Workspace menu instead.
+The strip of open workspaces: one `.wtab` per workspace, in a `role="tablist"`. In Analysis and Backtest it sits in the top bar; in Trade mode it sits in a glass rail beside the instrument and price, browser-style, taking the room the control cluster leaves. Tabs past the strip's width scroll sideways, and the wheel scrolls them.
 
 A workspace is a tab that keeps its own layout, instruments, timeframes, drawings and chart links. Switching tabs switches all of them at once.
 

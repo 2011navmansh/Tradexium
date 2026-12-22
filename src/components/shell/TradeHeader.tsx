@@ -4,6 +4,7 @@ import { session } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { activeChart, workspace } from '../../lib/workspace';
 import { isBrokerSymbol } from '../../../shared/feeds';
+import { TabBar } from '../ChartWorkspace';
 import { SymbolButton } from '../Toolbar';
 
 // The instrument in front and its price, large, above the chart. Without a signed-in account the
@@ -29,13 +30,18 @@ export function TradeHeader() {
   const spread = bid && ask && spec ? (ask - bid) * 10 ** digits : null;
   return (
     <header className="trade-header">
-      <SymbolButton isLarge />
-      <div className="trade-price" aria-live="off">
-        <span className={`trade-price-value${direction === 'up' ? ' is-up' : direction === 'down' ? ' is-down' : ''}`}>{main}<span>{tail}</span></span>
-        {!bid && <span className="trade-price-note">No price yet</span>}
-        {spread !== null && <span className="trade-price-note">Spread {spread.toFixed(0)} points</span>}
-        {bid > 0 && !isLive && !isFeed && <span className="tag is-warn">Last known · not live</span>}
-        {isFeed && <span className="tag">Data only</span>}
+      <div className="trade-quote">
+        <SymbolButton isLarge />
+        <div className="trade-price" aria-live="off">
+          <span className={`trade-price-value${direction === 'up' ? ' is-up' : direction === 'down' ? ' is-down' : ''}`}>{main}<span>{tail}</span></span>
+          {!bid && <span className="trade-price-note">No price yet</span>}
+          {spread !== null && <span className="trade-price-note">Spread {spread.toFixed(0)} points</span>}
+          {bid > 0 && !isLive && !isFeed && <span className="tag is-warn">Last known · not live</span>}
+          {isFeed && <span className="tag">Data only</span>}
+        </div>
+      </div>
+      <div className="trade-tabs glass mv">
+        <TabBar />
       </div>
     </header>
   );

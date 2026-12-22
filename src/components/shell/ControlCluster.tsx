@@ -16,7 +16,6 @@ import { hintProps } from '../ui/Hint';
 import { Popover } from '../ui/Popover';
 import { AccountChip } from './AccountChip';
 import { ModeSwitch } from './ModeSwitch';
-import { WorkspaceButton } from './WorkspaceMenu';
 import { PagesButton } from './TopBar';
 
 function viewItems(): MenuItem[] {
@@ -59,9 +58,9 @@ export function ControlCluster({ isSideOnScreen }: ControlClusterProps) {
   const isAgentShown = useStore(workspace, (state) => state.isAgentPanelShown);
   const tabId = useStore(workspace, (state) => activeTab(state)?.id);
   const lookTrigger = useRef<HTMLButtonElement>(null);
-  // In a narrow window the cluster sheds detail before it reaches the instrument's name: the
-  // workspace's name, the two buttons whose commands are also in the palette, the account's name
-  // beside its avatar, and last some of the mode switch's width.
+  // In a narrow window the cluster sheds detail before it reaches the instrument's name: the two
+  // buttons whose commands are also in the palette, the account's name beside its avatar, and last
+  // some of the mode switch's width. The workspaces live in the Trade header's tab strip.
   const { element: cluster, level } = useCompactLevel<HTMLDivElement>(clusterLevels, `${mode} ${isSideOnScreen}`);
 
   // The trade header ends where the cluster starts, so its width is published as `--cw`.
@@ -99,7 +98,6 @@ export function ControlCluster({ isSideOnScreen }: ControlClusterProps) {
           <Glyph name="popout" size={15} />
         </button>
       )}
-      {mode === 'trade' && <WorkspaceButton />}
       <ModeSwitch />
       {isLookOpen && (
         <Popover anchor={lookTrigger} label="Appearance" width={344} placement="below-end" onClose={() => setIsLookOpen(false)}>
