@@ -279,12 +279,12 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       .catch((failure: Error) => fail(failure.message));
   };
   const closeFromChart = (position: Position) => {
-    // The pill's inline OK and Cancel already asked; a close that survived it sends at once.
+    // The pill's × closes at once: no confirmation, the click is the decision.
     playSound('click');
     void venue.closePosition(position).then((result) => log(`close #${position.ticket} from chart: ${result.isSuccess ? 'done' : result.comment}`, 'Trades'));
   };
   const cancelOrder = (order: Order) => {
-    // The pill's inline OK confirmed the cancel, so it sends at once.
+    // The pill's × cancels at once: no confirmation, the click is the decision.
     playSound('click');
     void venue.sendOrder({ action: 'remove', order: order.ticket, symbol: order.symbol }).then((result) => log(`Order #${order.ticket} cancelled: ${result.isSuccess ? 'done' : result.comment}`, 'Trades'));
   };
@@ -295,10 +295,8 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
     title: `${isBacktesting ? 'Simulated backtest position ' : ''}#${position.ticket} ${position.comment}`.trim(),
     moneyAt: () => position.profit + position.swap,
     ghosts: canTrade && !isOrderWindowOpen ? (['tp', 'sl'] as const).filter((kind) => !(kind === 'sl' ? position.sl : position.tp)).map((kind) => ({ kind, line: modifyPosition(position, kind, position.priceOpen) })) : [],
-    // Closing is a trade-level action: the × asks with inline OK and Cancel first, so a stray
-    // click never removes the running trade. The close itself sounds the normal click.
+    // Closing is a trade-level action and the × sends it at once, the click is the decision.
     onClose: canTrade && !isOrderWindowOpen ? () => closeFromChart(position) : undefined,
-    confirm: canTrade && !isOrderWindowOpen ? { label: `Close #${position.ticket}?`, onOk: () => closeFromChart(position) } : undefined,
     closeLabel: `Close #${position.ticket}`,
   });
   const modifyOrder = (order: Order, kind: 'price' | 'sl' | 'tp'): OverlayLine => {
@@ -314,7 +312,7 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       moneyAt: kind === 'price' || moneyPerUnit === null ? undefined : (value) => moneyAt(side, order.priceOpen, order.volume, value, moneyPerUnit),
       // The pill's × clears one level of a pending order without touching the others; the step
       // buttons are gone, the level moves by dragging only. The entry line's × cancels the whole
-      // order, asking inline first so a stray click never removes it; the cancel sounds the click.
+      // order at once; the cancel sounds the click.
       onClose: canTrade && !isOrderWindowOpen ? (kind === 'price'
         ? () => cancelOrder(order)
         : (kind === 'sl' && order.sl > 0) || (kind === 'tp' && order.tp > 0)
@@ -323,7 +321,6 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
             void venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: order.priceOpen, sl: kind === 'sl' ? 0 : order.sl, tp: kind === 'tp' ? 0 : order.tp, expiration: order.expiration }).then((result) => log(`Order #${order.ticket} ${kind === 'sl' ? 'stop loss' : 'take profit'} removed: ${result.isSuccess ? 'done' : result.comment}`, 'Trades'));
           }
           : undefined) : undefined,
-      confirm: canTrade && !isOrderWindowOpen && kind === 'price' ? { label: `Cancel #${order.ticket}?`, onOk: () => cancelOrder(order) } : undefined,
       closeLabel: kind === 'price' ? `Cancel order #${order.ticket}` : kind === 'sl' ? 'Remove stop loss' : 'Remove take profit',
       ghosts: kind === 'price' && canTrade && !isOrderWindowOpen ? (['sl', 'tp'] as const).filter((level) => level === 'sl' ? !order.sl : !order.tp).map((level) => ({ kind: level, line: modifyOrder(order, level) })) : undefined,
       onNudge: isOrderWindowOpen || kind !== 'price' ? undefined : (value) => { void venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: value, sl: order.sl, tp: order.tp, expiration: order.expiration }).then((result) => log(`Order #${order.ticket} price to ${formatPrice(value, digits)}: ${result.isSuccess ? 'done' : result.comment}`, 'Trades')); },
@@ -381,8 +378,9 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   ];
   const isOnScreen = (y: number | null | undefined): y is number => y !== null && y !== undefined && y >= 0 && y <= geometry.height;
   // Multiple orders stack upwards: the gap matches the overlay chip's 26px height, so each pill
-  // sits directly above the one below it — a tight stack climbing the chart, not hanging below it.
-  const labelOffsets = spreadLabels(shown.flatMap((line) => isOnScreen(geometry.ys[line.id]) ? [{ id: line.id, y: geometry.ys[line.id]!, lane: line.isPlan ? 'plan' : 'trades' }] : []), 26, geometry.height);
+  // sits directly above the one below it. Fills at the same price (within 12px on screen) pile into
+  // one tight deck 6px apart on the price, instead of climbing a ladder further up the chart.
+  const labelOffsets = spreadLabels(shown.flatMap((line) => isOnScreen(geometry.ys[line.id]) ? [{ id: line.id, y: geometry.ys[line.id]!, lane: line.isPlan ? 'plan' : 'trades' }] : []), 26, geometry.height, { step: 6, band: 12 });
 
 
   const priceAt = (clientY: number, element: HTMLElement) => priceAtPointer(controller, clientY, element, round);
