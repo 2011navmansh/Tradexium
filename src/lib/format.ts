@@ -57,3 +57,13 @@ export function roundToStep(value: number, step: number): number {
   const decimals = Math.max(0, Math.ceil(-Math.log10(unit)));
   return Number((Math.round(value / unit) * unit).toFixed(decimals));
 }
+
+// Keeps a volume inside the symbol's limits and on its lot step, so a typed zero or a value
+// below the minimum lands on the minimum instead of leaving the field in an invalid state.
+export function clampVolume(value: number, min: number, max: number, step: number): number {
+  const unit = step > 0 ? step : 0.01;
+  const low = min > 0 ? min : unit;
+  const high = max > 0 && max >= low ? max : Infinity;
+  const rounded = roundToStep(Number.isFinite(value) ? value : low, unit);
+  return Math.min(high, Math.max(low, rounded));
+}

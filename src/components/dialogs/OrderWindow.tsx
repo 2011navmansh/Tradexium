@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { orderType, type OrderTypeKey, type SymbolSpec, type TradeResult } from '../../../shared/protocol';
 import { buildTradeRequest, describeRetcode, riskSummary, spreadWarning, validateTicket, type TicketInput } from '../../../shared/order-ticket';
-import { formatPrice, formatVolume, roundToStep } from '../../lib/format';
+import { clampVolume, formatPrice, formatVolume, roundToStep } from '../../lib/format';
 import { registerTrailing } from '../../lib/trailing';
 import { sendOrder, session } from '../../lib/session';
 import { orderDraft, sideForLevel, typeShape, type OrderDraft, type OrderKind } from '../../lib/order-draft';
@@ -15,7 +15,7 @@ import { Glyph } from '../ui/Glyph';
 import { BrandMark } from '../onboarding/BrandMark';
 import { Segments } from '../ui/Segments';
 import { Switch } from '../ui/Controls';
-import { ResultView } from './TicketParts';
+import { NudgeButton, ResultView } from './TicketParts';
 
 // The three order kinds TradingView's ticket offers; the side (buy or sell) is a separate split.
 const kindTabs = [
@@ -101,6 +101,9 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
   const [result, setResult] = useState<{ title: string; value: TradeResult | null } | null>(null);
   const [size, setSize] = useState<Offset>({ x: 460, y: 740 });
   const [pos, setPos] = useState<Offset>({ x: 96, y: 44 });
+  // While the volume field is being typed in, its text stays local so partial input like "0." or
+  // a value below the minimum is not rewritten under the cursor; blur/Enter commits the clamp.
+  const [volumeText, setVolumeText] = useState<string | null>(null);
   const drag = useRef<{ startX: number; startY: number; origin: Offset } | null>(null);
   const grip = useRef<{ startX: number; startY: number; origin: Offset } | null>(null);
   const terms = spec ?? FALLBACK_TERMS;
@@ -120,12 +123,13 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
     if (last && last.symbol === symbol && last.volume === volume && last.price === price && last.type === type) return;
     seeded.current = { symbol, volume, price, type };
     setResult(null);
+    setVolumeText(null);
     const startType = type ?? 'buy';
     orderDraft.set({
       symbol,
       type: startType,
       ...typeShape(startType),
-      volume: volume ?? Math.min(maxVolume, Math.max(minVolume, defaultVolume)),
+      volume: volume ?? clampVolume(defaultVolume, minVolume, maxVolume, step),
       price: price ?? 0,
       stopLimitPrice: 0,
       sl: 0,
@@ -178,9 +182,32 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
 
   // The volume the trader picks is remembered, so the next ticket and the one-click strips
   // start from it until it is changed again.
-  const setVolume = (value: number) => { patch({ volume: value }); workspace.set({ defaultVolume: value }); };
+  const setVolume = (value: number) => { patch({ volume: value }); workspace.set({ defaultVolume: clampVolume(value, minVolume, maxVolume, step) }); };
+  // The broker's symbol terms can arrive after the window opened (or change on a symbol pick);
+  // pull a draft volume that is below the minimum or off the step back into range at once.
+  useEffect(() => {
+    if (draft.symbol !== symbol) return;
+    const clamped = clampVolume(draft.volume, minVolume, maxVolume, step);
+    if (clamped !== draft.volume) {
+      patch({ volume: clamped });
+      workspace.set({ defaultVolume: clamped });
+    }
+    setVolumeText(null);
+    // Only the symbol and its limits re-clamp the draft; typing is committed on blur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [symbol, minVolume, maxVolume, step]);
 
-  const pickSymbol = (next: string) => patch({ symbol: next, price: 0, stopLimitPrice: 0, sl: 0, tp: 0, trailDistance: 0 });
+  const commitVolume = (value: number) => {
+    setVolumeText(null);
+    setVolume(clampVolume(value, minVolume, maxVolume, step));
+  };
+  // The - and + buttons walk the volume by one lot step; with Shift held they jump one whole lot.
+  const adjustVolume = (direction: 1 | -1, isBig: boolean) => {
+    const current = clampVolume(draft.volume, minVolume, maxVolume, step);
+    commitVolume(current + direction * (isBig ? 1 : step));
+  };
+
+  const pickSymbol = (next: string) => { setVolumeText(null); patch({ symbol: next, price: 0, stopLimitPrice: 0, sl: 0, tp: 0, trailDistance: 0 }); };
 
   // The type the side and kind combine to, keeping a stop-limit's extra limit leg when there is one.
   const typeFor = (side: 'buy' | 'sell', kind: OrderKind, stopLimit: boolean): OrderTypeKey => {
@@ -331,10 +358,25 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
                   </div>
                 )}
 
-                {/* Volume and the trade value beside it; the value is typed, no step buttons. */}
+                {/* Volume and the trade value beside it, with -/+ steps and Shift for a whole lot. */}
                 <div className="nrow ticket-line">
                   <span className="tw-label">Volume</span>
-                  <input className="plain ticket-number" type="number" aria-label="Volume in lots" min={minVolume} max={maxVolume} step={step} value={draft.volume} onChange={(event) => setVolume(Number(event.target.value) || minVolume)} onBlur={() => setVolume(roundToStep(draft.volume, step))} />
+                  <span className="ow-volume">
+                    <NudgeButton glyph="minus" label="Decrease volume" title={`Step volume down by ${step} — hold to keep stepping, Shift for 1 lot`} onStep={(isBig) => adjustVolume(-1, isBig)} />
+                    <input
+                      className="plain ticket-number" type="number" aria-label="Volume in lots" min={minVolume} max={maxVolume} step={step}
+                      value={volumeText ?? draft.volume}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        setVolumeText(raw);
+                        const parsed = Number(raw);
+                        if (raw !== '' && Number.isFinite(parsed) && parsed >= minVolume && parsed <= maxVolume) setVolume(parsed);
+                      }}
+                      onBlur={() => commitVolume(volumeText === null ? draft.volume : Number(volumeText) || minVolume)}
+                      onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+                    />
+                    <NudgeButton glyph="plus" label="Increase volume" title={`Step volume up by ${step} — hold to keep stepping, Shift for 1 lot`} onStep={(isBig) => adjustVolume(1, isBig)} />
+                  </span>
                   <em className="tw-hint">{formatPrice(tradeValue, 2)} {terms.currencyProfit}</em>
                 </div>
 

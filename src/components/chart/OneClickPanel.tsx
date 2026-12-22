@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { formatPrice, formatVolume, roundToStep } from '../../lib/format';
+import { clampVolume, formatPrice, formatVolume } from '../../lib/format';
 import { log, session } from '../../lib/session';
 import { playSound } from '../../lib/sounds';
 import { useVenue } from '../../lib/trading-venue';
@@ -23,11 +23,11 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
   // The volume starts from the saved default and stays there until the trader changes it, so
   // every strip and ticket opens on the last lot size chosen.
   const defaultVolume = useStore(workspace, (state) => state.defaultVolume);
-  const [volume, setVolume] = useState(() => roundToStep(Math.min(volumeMax, Math.max(volumeMin, defaultVolume)), volumeStep));
+  const [volume, setVolume] = useState(() => clampVolume(defaultVolume, volumeMin, volumeMax, volumeStep));
   const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
   const isQuoted = bid !== undefined && ask !== undefined;
 
-  const changeVolume = (value: number) => { setVolume(value); workspace.set({ defaultVolume: value }); };
+  const changeVolume = (value: number) => { setVolume(value); workspace.set({ defaultVolume: clampVolume(value, volumeMin, volumeMax, volumeStep) }); };
 
   const trade = async (side: 'buy' | 'sell') => {
     playSound('click');
@@ -39,11 +39,11 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
     }
   };
 
-  const adjust = (delta: number) => changeVolume(roundToStep(Math.min(volumeMax, Math.max(volumeMin, volume + delta)), volumeStep));
+  const adjust = (delta: number) => changeVolume(clampVolume(volume + delta, volumeMin, volumeMax, volumeStep));
   // The - and + buttons step once on press and keep stepping while held, so a finger or mouse
-  // that rests on one walks the volume instead of moving it a single step.
+  // that rests on one walks the volume instead of moving it a single step. Shift jumps one lot.
   const latestStep = useRef((_direction: 1 | -1, _isBig: boolean) => {});
-  latestStep.current = (direction, isBig) => adjust(direction * volumeStep * (isBig ? 10 : 1));
+  latestStep.current = (direction, isBig) => adjust(direction * (isBig ? 1 : volumeStep));
   const timers = useRef<{ delay?: ReturnType<typeof setTimeout>; rate?: ReturnType<typeof setInterval> }>({});
   const stopStep = () => {
     if (timers.current.delay) clearTimeout(timers.current.delay);
@@ -74,7 +74,8 @@ export function QuickTradePanel({ bid, ask, digits, volumeMin, volumeMax, volume
           type="number"
           step={volumeStep}
           aria-label="Volume"
-          onChange={(event) => changeVolume(Number(event.target.value) || volumeStep)}
+          onChange={(event) => changeVolume(Number(event.target.value) || volumeMin)}
+          onBlur={() => changeVolume(clampVolume(volume, volumeMin, volumeMax, volumeStep))}
         />
         <button type="button" aria-label="Increase volume" onPointerDown={beginStep(1)} onPointerUp={stopStep} onPointerLeave={stopStep} onPointerCancel={stopStep} onBlur={stopStep} onClick={(event) => { if (event.detail === 0) latestStep.current(1, event.shiftKey); }}>+</button>
       </div>

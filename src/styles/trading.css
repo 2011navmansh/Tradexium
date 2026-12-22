@@ -257,6 +257,8 @@
 .tw-fields { display: flex; flex-direction: column; }
 .tw-label { flex: 1; min-width: 0; color: var(--label); font-size: 13px; font-weight: 500; }
 .tw-hint { flex: none; margin-left: 6px; font-style: normal; font-size: 11px; color: var(--muted); }
+.ow-volume { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.ow-volume .ticket-number { width: 66px; }
 .info-card { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 0; }
 .info-card span { display: block; margin-bottom: 2px; color: var(--muted); font-size: 11px; }
 .info-card b { font-size: 14px; font-weight: 600; }

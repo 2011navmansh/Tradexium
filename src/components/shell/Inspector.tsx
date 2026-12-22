@@ -9,7 +9,7 @@ import { log, session } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { activeChart, inspectorTabs, openDialog, tradeLists, workspace } from '../../lib/workspace';
 import { canTradeSymbol } from '../../../shared/feeds';
-import { formatMoneyIn, formatPrice, formatVolume, roundToStep } from '../../lib/format';
+import { clampVolume, formatMoneyIn, formatPrice, formatVolume } from '../../lib/format';
 import { VolumeStepper } from '../dialogs/TicketParts';
 import { DepthOfMarket } from '../DepthOfMarket';
 import { ExposureTab, HistoryTab, JournalTab, OrdersList, PositionsList, TradeTools } from '../Toolbox';
@@ -96,7 +96,7 @@ function QuickTicket({ symbol, isOff }: QuickTicketProps) {
   // The volume starts from the saved default and stays there until the trader changes it, so
   // every strip and ticket opens on the last lot size chosen.
   const defaultVolume = useStore(workspace, (state) => state.defaultVolume);
-  const [volume, setVolume] = useState(() => roundToStep(Math.min(maxVolume, Math.max(minVolume, defaultVolume)), step));
+  const [volume, setVolume] = useState(() => clampVolume(defaultVolume, minVolume, maxVolume, step));
   const [pendingSide, setPendingSide] = useState<'buy' | 'sell' | null>(null);
   const changeVolume = (value: number) => { setVolume(value); workspace.set({ defaultVolume: value }); };
   const isBlocked = isOff || !venue.canTrade || !!pendingSide || !tick;

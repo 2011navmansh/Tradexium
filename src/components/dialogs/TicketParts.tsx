@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { type TradeResult } from '../../../shared/protocol';
-import { formatVolume, roundToStep } from '../../lib/format';
+import { clampVolume, formatVolume } from '../../lib/format';
 import { isUnknownOutcome } from '../../lib/session';
 import { showToolbox } from '../../lib/commands';
 import { closeDialog } from '../../lib/workspace';
@@ -121,18 +121,18 @@ interface VolumeStepperProps {
 }
 
 // The volume selector both tickets share: label on the left, minus and plus around the number,
-// Shift for ten steps, and holding either button keeps it stepping.
+// Shift for a whole lot, and holding either button keeps it stepping.
 export function VolumeStepper({ label, volume, step, minVolume, maxVolume, onChange }: VolumeStepperProps) {
   const adjust = (direction: 1 | -1, isBig: boolean) => {
-    const delta = direction * (isBig ? step * 10 : step);
-    onChange(roundToStep(Math.min(maxVolume, Math.max(minVolume, volume + delta)), step));
+    const current = clampVolume(volume, minVolume, maxVolume, step);
+    onChange(clampVolume(current + direction * (isBig ? 1 : step), minVolume, maxVolume, step));
   };
   return (
     <div className="nrow ticket-line volume-stepper" title={`${formatVolume(minVolume)} to ${formatVolume(maxVolume)}`}>
       <span>{label}</span>
-      <NudgeButton glyph="minus" label={`Decrease ${label}`} title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => adjust(-1, isBig)} />
-      <input className="plain ticket-number" type="number" aria-label={`${label} in lots`} min={minVolume} max={maxVolume} step={step} value={volume} onChange={(event) => onChange(Number(event.target.value))} onBlur={() => onChange(roundToStep(volume, step))} />
-      <NudgeButton glyph="plus" label={`Increase ${label}`} title="Hold to keep stepping, Shift for ten steps" onStep={(isBig) => adjust(1, isBig)} />
+      <NudgeButton glyph="minus" label={`Decrease ${label}`} title="Hold to keep stepping, Shift for 1 lot" onStep={(isBig) => adjust(-1, isBig)} />
+      <input className="plain ticket-number" type="number" aria-label={`${label} in lots`} min={minVolume} max={maxVolume} step={step} value={volume} onChange={(event) => onChange(Number(event.target.value))} onBlur={() => onChange(clampVolume(volume, minVolume, maxVolume, step))} />
+      <NudgeButton glyph="plus" label={`Increase ${label}`} title="Hold to keep stepping, Shift for 1 lot" onStep={(isBig) => adjust(1, isBig)} />
     </div>
   );
 }
