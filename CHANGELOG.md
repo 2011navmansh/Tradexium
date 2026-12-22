@@ -34,9 +34,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   do not stretch the range and squash the candles. Zooming time while it is on is
   proportional, as in TradingView: the price range scales by the inverse of the bar-spacing change
   around the price under the pointer, so candles grow wider and taller by the same ratio and keep
-  their shape, and the "A" button stays lit. Panning, resetting or loading new data refits the
-  price scale to only the visible bars on the same tick, before the repaint, while an off-screen
-  bar never stretches the range.
+  their shape, and the "A" button stays lit. Shortly after the zoom stops, Auto Fit Data refits
+  the visible candles by itself, so zooming out frames the bars tightly without the user having
+  to pan first. Panning, resetting or loading new data refits the price scale to only the visible
+  bars on the same tick, before the repaint, while an off-screen bar never stretches the range.
   The "A" button is lit while Auto Fit Data is on and dimmed while a manual price-axis drag or
   wheel zoom holds the scale; clicking it toggles Auto Fit Data. Unchecked, the price scale locks
   the manual range, so zooming, panning, resizing and streaming quotes leave it exactly where the

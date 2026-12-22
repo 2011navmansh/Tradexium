@@ -481,6 +481,11 @@ test('Auto Fit Data zooms price and time in one ratio around the pointer and ref
     await wait(60);
     assert.ok(Math.abs(scale.max - scale.min - rangeZoomedIn * 1.1) < 1e-9, 'the repaint keeps the zoomed-out proportional range');
 
+    // Once the zoom stops, Auto Fit Data refits the visible candles on its own, without a pan.
+    await wait(260);
+    assert.equal(scale.isAuto, true, 'settling onto the visible candles keeps Auto Fit Data on');
+    assertFitted('after the zoom settles without a pan');
+
     // Panning to older bars is not a zoom: Auto Fit Data refits the price scale to the candles
     // now visible on the pan tick itself.
     const beforePan = ts.visible();

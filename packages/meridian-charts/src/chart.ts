@@ -394,6 +394,8 @@ const GLIDE_FASTEST_MS = 160;
 const ZOOM_NOTCH = 1.1;
 const SCALE_ZOOM_NOTCH = 1.03;
 const ZOOM_BUTTON_NOTCHES = 2.4;
+// After the last zoom tick the proportional price range settles onto the visible candles.
+const ZOOM_SETTLE_MS = 200;
 const RETURN_MS = 360;
 // A horizontal (or Shift-swapped) wheel scrolls the plot this many pixels per 100 wheel units.
 const WHEEL_PAN_PX = 80;
@@ -562,9 +564,10 @@ export class MeridianChart {
   // Auto Fit Data with a proportional zoom: the time axis was zoomed while the price pane was
   // automatic, so its range was scaled by the inverse of the bar-spacing change around the
   // pointer's price (wider candles are taller candles in the same ratio) instead of being refitted
-  // to the bars that happen to fit. A pan, a reset or new data clears it and refits the visible
-  // bars again.
+  // to the bars that happen to fit. When the zoom stops, or on a pan, reset or new data, it clears
+  // and refits the visible bars again.
   private isAutoZoomHeld = false;
+  private zoomSettleTimer?: number;
   private pinch: { distance: number; midX: number } | null = null;
   private pressTimer?: ReturnType<typeof setTimeout>;
   private pressStart: Pt | null = null;
@@ -754,6 +757,7 @@ export class MeridianChart {
     this.view.cancelAnimationFrame(this.liveFrame);
     this.stopMotion();
     clearInterval(this.countdownTimer);
+    this.view.clearTimeout(this.zoomSettleTimer);
     clearTimeout(this.pressTimer);
     clearTimeout(this.studiesTimer);
     this.unsubscribe?.();
@@ -2631,7 +2635,7 @@ export class MeridianChart {
   // pointer (its pane's centre when there is none), so candles grow or shrink in width and height
   // by the same ratio and keep their shape. The pane stays automatic and its "A" button stays
   // lit; `isAutoZoomHeld` keeps later paints from refitting the visible bars over this range until
-  // a pan, a reset or new data returns to the fitted view.
+  // the zoom settles, or a pan, a reset or new data returns to the fitted view.
   private zoomPriceWithTime(spacingBefore: number, anchorY?: number): void {
     const price = this.panes[0];
     const scale = price.scale;
@@ -2643,6 +2647,22 @@ export class MeridianChart {
     // `zoomAt` hands the scale to the user; this is still Auto Fit Data, just zoomed in ratio.
     scale.isAuto = true;
     this.isAutoZoomHeld = true;
+    this.settleAutoZoom();
+  }
+
+  // A zoom that stopped leaves the proportional range as it was; after a short idle Auto Fit Data
+  // refits the visible candles on its own, so a zoom out frames the bars tightly without the user
+  // having to pan the chart first.
+  private settleAutoZoom(): void {
+    this.view.clearTimeout(this.zoomSettleTimer);
+    this.zoomSettleTimer = this.view.setTimeout(() => {
+      this.zoomSettleTimer = undefined;
+      if (!this.isAutoZoomHeld) return;
+      this.isAutoZoomHeld = false;
+      if (!this.panes[0].scale.isAuto) return;
+      this.recalculateVisiblePriceRange();
+      this.invalidate();
+    }, ZOOM_SETTLE_MS);
   }
 
   // Back to the latest bar, as `scrollToEnd`, but the view travels there.
