@@ -65,6 +65,10 @@ const css = `
 .mc-legend { position: absolute; left: 8px; z-index: 3; display: flex; flex-direction: column; gap: 2px; max-width: calc(100% - 90px); pointer-events: none; }
 .mc-legend-row { display: flex; align-items: center; gap: 7px; align-self: flex-start; max-width: 100%; min-width: 0; height: 20px; padding: 0 5px; border-radius: var(--mc-radius-tag); white-space: nowrap; overflow: hidden; pointer-events: auto; font-size: 11.5px; }
 .mc-legend-row.is-title { font-size: 11.5px; }
+/* Optical spacing in the main legend: the asset row sits a touch lower than the top edge and the
+   indicator rows a second touch below it. Sub-pane legends have no title row. */
+.mc-legend > .mc-legend-row.is-title { transform: translateY(1px); }
+.mc-legend > .mc-legend-row:not(.is-title) { transform: translateY(2px); }
 .mc-legend-row:hover { background: var(--mc-legend-hover); }
 .mc-legend-title { flex: 0 1000 auto; min-width: min(96px, 40%); overflow: hidden; text-overflow: ellipsis; color: var(--mc-legend-text, var(--mc-text)); }
 .mc-legend-row.is-hidden .mc-legend-title, .mc-legend-row.is-hidden .mc-legend-values { opacity: 0.45; }
