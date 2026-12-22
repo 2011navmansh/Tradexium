@@ -112,6 +112,7 @@ export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite =
   const appTheme = useStore(themeStore, (state) => state.theme);
   // The chart's own theme may be an imported one, re-registered or removed by an import.
   const imported = useStore(importedThemes, (state) => state.themes);
+  const ownTheme = chart.theme ? getTheme(chart.theme) : undefined;
   const theme = useMemo(() => chartTheme(chart.theme, appTheme), [chart.theme, appTheme, imported]);
   const isOneClickEnabled = useStore(workspace, (state) => state.isOneClickEnabled && !state.isAnalysisMode) && !isLite;
   const isTradeOverlayShown = useStore(workspace, (state) => !state.isAnalysisMode || state.isAnalysisPositionsShown);
@@ -359,9 +360,8 @@ export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite =
   // Trading lines and panels over a chart with its own theme resolve every token to that theme.
   useEffect(() => {
     const element = cell.current;
-    const own = chart.theme ? getTheme(chart.theme) : undefined;
     if (!element) return;
-    if (own) applySurface(element, own, look);
+    if (ownTheme) applySurface(element, ownTheme, look);
     else clearSurface(element);
   }, [chart.theme, look, imported]);
   useEffect(() => instance?.setPriceStyle(chart.type), [instance, chart.type]);
@@ -426,7 +426,7 @@ export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite =
 
   return (
     <div
-      className={`chart-window${isActive ? ' is-active' : ''}`}
+      className={`chart-window${isActive ? ' is-active' : ''}${ownTheme ? ' a5' : ''}`}
       data-chart-id={chart.id}
       ref={cell}
       onMouseDown={() => focusChart(chart.id)}
