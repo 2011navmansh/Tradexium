@@ -22,10 +22,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   do not swap the axes. With **Auto Fit Data** checked (its checkbox in the price scale's
   right-click menu, the "A" button at the foot of the axis, or a double-click on the axis), the
   price scale fits the lowest low and highest high of the candles and active indicator plots whose
-  slots touch the view, plus the configured top and bottom margins, on every zoom, pan and repaint.
-  The bounds are recomputed from only the visible bars on the zoom or pan tick itself, before the
-  repaint, so zooming in leaves fewer, wider candles and makes those candles taller too, while an
-  off-screen bar never stretches the range.
+  slots touch the view, plus the configured top and bottom margins. Zooming time while it is on is
+  proportional, as in TradingView: the price range scales by the inverse of the bar-spacing change
+  around the price under the pointer, so candles grow wider and taller by the same ratio and keep
+  their shape, and the "A" button stays lit. Panning, resetting or loading new data refits the
+  price scale to only the visible bars on the same tick, before the repaint, while an off-screen
+  bar never stretches the range.
   The "A" button is lit while Auto Fit Data is on and dimmed while a manual price-axis drag or
   wheel zoom holds the scale; clicking it toggles Auto Fit Data. Unchecked, the price scale locks
   the manual range, so zooming, panning, resizing and streaming quotes leave it exactly where the

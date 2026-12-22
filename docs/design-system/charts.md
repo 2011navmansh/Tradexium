@@ -8,7 +8,7 @@ The chart is a direct-manipulation surface. Everything on it can be grabbed, and
 | --- | --- |
 | Drag on the plot | Pan through time. With a manual price scale the drag also moves price. |
 | Release a drag at speed | The chart keeps gliding and slows down (see Motion, Inertia) |
-| Wheel over the plot or time axis | Zoom time around the bar under the pointer. With Auto Fit Data on, the price scale immediately refits to the visible candles, so the remaining candles grow taller as they widen. |
+| Wheel over the plot or time axis | Zoom time around the bar under the pointer. With Auto Fit Data on, the price scale zooms by the same ratio around the price under the pointer, so candles grow wider and taller together; panning refits it to the visible candles. |
 | Shift + wheel, or a sideways wheel | Pan through time |
 | Drag the price axis | Stretch or squeeze the price scale around its centre. The scale becomes manual. |
 | Wheel over the price axis | Zoom only the price scale, around the price under the pointer. The scale becomes manual. |

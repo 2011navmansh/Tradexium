@@ -298,8 +298,9 @@ test('Auto Fit Data fits only the visible candles and locking it keeps the manua
     await wait(120);
     const chart_ = chart as unknown as Record<string, never> as {
       plotWidth: number;
+      autoButton: HTMLElement;
       timeScale: { spacing: number; rightEdge: number; lastIndex: number; xToIndex: (x: number) => number; visible: () => { from: number; to: number } };
-      panes: { scale: { min: number; max: number; isAuto: boolean } }[];
+      panes: { scale: { min: number; max: number; isAuto: boolean; yToPrice: (y: number) => number } }[];
     };
     const scale = chart_.panes[0].scale;
     const ts = chart_.timeScale;
@@ -379,19 +380,25 @@ test('Auto Fit Data fits only the visible candles and locking it keeps the manua
     assert.equal(scale.isAuto, true, 'checking Auto Fit Data turns it back on');
     assertFittedToVisible('after turning Auto Fit Data back on');
 
-    // While it is on, a wheel zoom over the plot refits the price scale to the newly visible bars
-    // in the same frame; the plot wheel never touches the price axis directly.
+    // While it is on, a wheel zoom over the plot zooms time and price together: the bar spacing
+    // widens by a tenth and the price range narrows by the same ratio around the price under the
+    // pointer, so the candles grow wider and taller in one ratio and Auto Fit Data stays on.
     const spanBefore = scale.max - scale.min;
+    const spacingBeforeWheel = ts.spacing;
+    const pointerPrice = scale.yToPrice(250);
     wheel(chart_.plotWidth / 2, -100);
     await wait(60);
-    assertFittedToVisible('after a wheel zoom with Auto Fit Data on');
-    assert.ok(scale.max - scale.min < spanBefore, 'zooming in on time refits the price scale tighter to the visible candles');
+    assert.equal(scale.isAuto, true, 'a proportional zoom keeps Auto Fit Data on');
+    assert.ok(Math.abs(ts.spacing / spacingBeforeWheel - 1.1) < 1e-9, 'the wheel widens the bar spacing by 1.1x');
+    assert.ok(Math.abs((scale.max - scale.min) / spanBefore - 1 / 1.1) < 1e-9, 'the price range narrows by the same ratio that the bars widen');
+    assert.ok(Math.abs(scale.yToPrice(250) - pointerPrice) < 1e-6, 'the price under the pointer keeps its row');
+    assert.equal(chart_.autoButton.classList.contains('is-active'), true, 'the A button stays lit through a proportional zoom');
   } finally {
     dom.window.close();
   }
 });
 
-test('Auto Fit Data refits the price scale from only the visible bars on every zoom tick', async () => {
+test('Auto Fit Data zooms price and time in one ratio around the pointer and refits the visible bars on a pan', async () => {
   const { window, dom } = setup();
   // Rising candles: each bar spans 99 + i to 101 + i. A fit that reached off-screen bars, or
   // kept the range from the previous zoom level, would leave the visible range the wrong size.
@@ -412,8 +419,9 @@ test('Auto Fit Data refits the price scale from only the visible bars on every z
     await wait(120);
     const chart_ = chart as unknown as Record<string, never> as {
       plotWidth: number;
+      autoButton: HTMLElement;
       timeScale: { spacing: number; visible: () => { from: number; to: number } };
-      panes: { scale: { min: number; max: number; isAuto: boolean; priceToY: (price: number) => number } }[];
+      panes: { scale: { min: number; max: number; isAuto: boolean; priceToY: (price: number) => number; yToPrice: (y: number) => number } }[];
     };
     const scale = chart_.panes[0].scale;
     const ts = chart_.timeScale;
@@ -438,37 +446,43 @@ test('Auto Fit Data refits the price scale from only the visible bars on every z
     };
     const candleHeight = (index: number) => scale.priceToY(101 + index) - scale.priceToY(99 + index);
 
-    // Zooming in over the plot widens the bar spacing and puts fewer bars on screen. Auto Fit
-    // Data narrows the price bounds on the same tick, before any repaint, so the candles that
-    // remain grow taller in the same proportion as they grow wider.
+    // Zooming in over the plot widens the bar spacing. Auto Fit Data narrows the price bounds
+    // on the same tick by the exact inverse ratio around the price under the pointer, so the
+    // candles grow wider and taller together and the pointer price keeps its row.
     const spacingBefore = ts.spacing;
     const edgeBefore = ts.visible();
     const rangeBefore = scale.max - scale.min;
     const heightBefore = candleHeight(edgeBefore.to);
+    const pointerPrice = scale.yToPrice(250);
     wheelAt(chart_.plotWidth / 2, -100);
-    assert.ok(Math.abs(ts.spacing / spacingBefore - 1.1) < 1e-9, 'the wheel tick widens the bar spacing by 1.1x');
+    const zoomIn = ts.spacing / spacingBefore;
+    assert.ok(Math.abs(zoomIn - 1.1) < 1e-9, 'the wheel tick widens the bar spacing by 1.1x');
+    assert.ok(Math.abs((scale.max - scale.min) / rangeBefore - 1 / zoomIn) < 1e-9, 'the price range narrows by the inverse of the spacing change on the same tick');
+    assert.ok(Math.abs(scale.yToPrice(250) - pointerPrice) < 1e-6, 'the price under the pointer keeps its row');
     const afterZoomIn = ts.visible();
     assert.ok(afterZoomIn.to - afterZoomIn.from < edgeBefore.to - edgeBefore.from, 'the wheel tick leaves fewer bars on screen');
-    assert.ok(scale.max - scale.min < rangeBefore, 'the price range narrows on the same tick, before any repaint');
-    assertFitted('right after the zoom-in tick');
-    assert.ok(candleHeight(afterZoomIn.to) > heightBefore, 'the candles left on screen are taller after zooming in');
-    // A second tick keeps narrowing the range: it never holds the first zoom level's range.
-    const rangeAfterOne = scale.max - scale.min;
+    assert.ok(Math.abs(candleHeight(afterZoomIn.to) / heightBefore - zoomIn) < 1e-9, 'candles grow taller by the same ratio that they grow wider');
+    assert.equal(scale.isAuto, true, 'a proportional zoom keeps Auto Fit Data on');
+    assert.equal(chart_.autoButton.classList.contains('is-active'), true, 'the A button stays lit through a proportional zoom');
+    // A second tick compounds the ratio: 1.1 x 1.1 wider and taller, never refitting in between.
+    const heightAfterOne = candleHeight(afterZoomIn.to);
     wheelAt(chart_.plotWidth / 2, -100);
-    assert.ok(scale.max - scale.min < rangeAfterOne, 'a second tick narrows the price range again');
-    assertFitted('right after the second zoom-in tick');
+    assert.ok(Math.abs(ts.spacing / spacingBefore - 1.21) < 1e-9, 'the second tick widens the bars to 1.21x');
+    assert.ok(Math.abs((scale.max - scale.min) / rangeBefore - 1 / 1.21) < 1e-9, 'the second tick narrows the price range to 1/1.21');
+    assert.ok(Math.abs(candleHeight(afterZoomIn.to) / heightAfterOne - 1.1) < 1e-9, 'candles grow taller by 1.1x again');
     await wait(60);
-    assertFitted('after the repaint');
+    assert.ok(Math.abs((scale.max - scale.min) / rangeBefore - 1 / 1.21) < 1e-9, 'the repaint keeps the proportional range');
 
-    // Zooming back out over the plot brings more bars into view and widens the price range again.
+    // Zooming back out reverses it: the range widens by the same ratio the spacing shrinks.
     const rangeZoomedIn = scale.max - scale.min;
     wheelAt(chart_.plotWidth / 2, 100);
-    assert.ok(scale.max - scale.min > rangeZoomedIn, 'zooming out widens the price range on the same tick');
-    assertFitted('right after the zoom-out tick');
+    assert.ok(Math.abs(ts.spacing / spacingBefore - 1.1) < 1e-9, 'zooming out brings the spacing back to 1.1x');
+    assert.ok(Math.abs(scale.max - scale.min - rangeZoomedIn * 1.1) < 1e-9, 'zooming out widens the price range by 1.1x');
     await wait(60);
-    assertFitted('after the zoom-out repaint');
+    assert.ok(Math.abs(scale.max - scale.min - rangeZoomedIn * 1.1) < 1e-9, 'the repaint keeps the zoomed-out proportional range');
 
-    // Panning to older bars refits to the newly visible candles the same way.
+    // Panning to older bars is not a zoom: Auto Fit Data refits the price scale to the candles
+    // now visible on the pan tick itself.
     const beforePan = ts.visible();
     wheelAt(chart_.plotWidth / 2, 0, -100);
     assert.ok(ts.visible().from < beforePan.from, 'a horizontal wheel scroll brings older bars into view');

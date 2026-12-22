@@ -559,6 +559,12 @@ export class MeridianChart {
   private motion: ViewMotion | null = null;
   private motionFrame = 0;
   private pointerTime = 0;
+  // Auto Fit Data with a proportional zoom: the time axis was zoomed while the price pane was
+  // automatic, so its range was scaled by the inverse of the bar-spacing change around the
+  // pointer's price (wider candles are taller candles in the same ratio) instead of being refitted
+  // to the bars that happen to fit. A pan, a reset or new data clears it and refits the visible
+  // bars again.
+  private isAutoZoomHeld = false;
   private pinch: { distance: number; midX: number } | null = null;
   private pressTimer?: ReturnType<typeof setTimeout>;
   private pressStart: Pt | null = null;
@@ -841,6 +847,7 @@ export class MeridianChart {
   setPriceStyle(style: PriceStyle): void {
     this.priceStyle = style;
     this.updateDisplayBars();
+    this.isAutoZoomHeld = false;
     this.invalidate();
   }
 
@@ -870,8 +877,9 @@ export class MeridianChart {
     this.requestedView = null;
     this.stopMotion();
     if (factor > 0) {
+      const spacingBefore = this.timeScale.spacing;
       this.timeScale.zoom(factor);
-      this.recalculateVisiblePriceRange();
+      this.zoomPriceWithTime(spacingBefore);
     }
     this.invalidate();
   }
@@ -881,6 +889,7 @@ export class MeridianChart {
     this.stopMotion();
     this.timeScale.scrollToEnd();
     for (const pane of this.panes) pane.scale.reset();
+    this.isAutoZoomHeld = false;
     this.recalculateVisiblePriceRange();
     this.invalidate();
   }
@@ -1014,6 +1023,7 @@ export class MeridianChart {
   // Null clears it. The range stays automatic; this only widens what it fits.
   setPriceFocus(focus: MeridianPriceFocus | null): void {
     this.priceFocus = focus && Number.isFinite(focus.low) && Number.isFinite(focus.high) && focus.to > focus.from ? { ...focus } : null;
+    this.isAutoZoomHeld = false;
     this.invalidate();
   }
 
@@ -1419,6 +1429,7 @@ export class MeridianChart {
     const study: StudyState = { id, definition, inputs: resolveInputs(definition, inputs), isVisible, paneId, output: null, revision: 0, shownRevision: 0, outputBars: 0, error: null, controller: null };
     this.compute(study);
     this.studies.push(study);
+    this.isAutoZoomHeld = false;
     return study;
   }
 
@@ -1427,6 +1438,7 @@ export class MeridianChart {
     if (!study) return;
     study.controller?.abort();
     this.studies = this.studies.filter((candidate) => candidate !== study);
+    this.isAutoZoomHeld = false;
     if (study.paneId !== 'price' && !this.studies.some((candidate) => candidate.paneId === study.paneId)) {
       const pane = this.panes.find((candidate) => candidate.id === study.paneId);
       pane?.legend.destroy();
@@ -1447,6 +1459,7 @@ export class MeridianChart {
     if (!study) return;
     this.checkpoint();
     study.isVisible = !study.isVisible;
+    this.isAutoZoomHeld = false;
     this.emit('indicators');
     this.invalidate();
   }
@@ -1475,6 +1488,7 @@ export class MeridianChart {
         this.checkpoint();
         study.inputs = resolveInputs(study.definition, joinColors(study.definition, values as Record<string, InputValue>));
         this.compute(study);
+        this.isAutoZoomHeld = false;
         this.emit('indicators');
         this.invalidate();
       },
@@ -1617,6 +1631,7 @@ export class MeridianChart {
       return;
     }
     this.barList = sorted;
+    this.isAutoZoomHeld = false;
     // Another symbol or timeframe: an output computed elsewhere no longer lines up with any bar.
     this.prependedBars = 0;
     for (const study of this.studies) {
@@ -1712,6 +1727,7 @@ export class MeridianChart {
   private applyRequestedView(): void {
     const request = this.requestedView;
     if (!request || !this.barList.length || !this.plotWidth) return;
+    this.isAutoZoomHeld = false;
     const scale = this.timeScale;
     if (request.kind === 'range') {
       scale.fit(scale.indexOf(request.from), scale.indexOf(request.to));
@@ -1850,6 +1866,7 @@ export class MeridianChart {
     this.overlay.style.height = this.canvas.style.height;
     if (this.overlay.width !== width) this.overlay.width = width;
     if (this.overlay.height !== height) this.overlay.height = height;
+    this.isAutoZoomHeld = false;
     this.layout();
     this.render();
   }
@@ -1939,9 +1956,12 @@ export class MeridianChart {
 
   private applyScaleSettings(): void {
     const scale = this.panes[0].scale;
+    const wasMode = scale.mode;
+    const wasMargins = `${scale.margins.top}/${scale.margins.bottom}`;
     scale.setMode(this.chartSettings.scaleMode);
     scale.isInverted = this.chartSettings.isScaleInverted;
     scale.margins = { top: this.chartSettings.topMarginPercent / 100, bottom: this.chartSettings.bottomMarginPercent / 100 };
+    if (scale.mode !== wasMode || `${scale.margins.top}/${scale.margins.bottom}` !== wasMargins) this.isAutoZoomHeld = false;
     const wasAtEnd = this.timeScale.isAtEnd();
     const margin = this.chartSettings.rightMarginBars;
     if (margin !== this.timeScale.rightMarginBars) {
@@ -2289,9 +2309,10 @@ export class MeridianChart {
       const distance = Math.max(1, Math.abs(a.x - b.x));
       const midX = (a.x + b.x) / 2;
       this.requestedView = null;
+      const spacingBefore = this.timeScale.spacing;
       this.timeScale.pan(midX - this.pinch.midX);
       this.timeScale.zoom(distance / this.pinch.distance, Math.max(1, Math.min(midX, this.plotWidth - 2)));
-      this.recalculateVisiblePriceRange();
+      this.zoomPriceWithTime(spacingBefore, (a.y + b.y) / 2);
       this.pinch = { distance, midX };
       this.invalidate();
       return true;
@@ -2584,6 +2605,7 @@ export class MeridianChart {
       speed *= GLIDE_DECAY ** elapsed;
       if (Math.abs(speed) * FRAME_MS < this.plotWidth / GLIDE_STOP) return false;
       const before = this.timeScale.rightEdge;
+      this.isAutoZoomHeld = false;
       this.timeScale.pan(speed * elapsed);
       this.recalculateVisiblePriceRange();
       return this.timeScale.rightEdge !== before;
@@ -2594,12 +2616,32 @@ export class MeridianChart {
   // passes the pointer's x, so the bar under the cursor stays at the same pixel and the right
   // edge absorbs the rest; the view buttons leave the right edge anchored. Applied at once, so
   // fast spins neither queue nor overshoot and zooming in always responds on the same event.
-  private zoomTime(notches: number, anchorX = this.plotWidth): void {
+  private zoomTime(notches: number, anchorX = this.plotWidth, anchorY?: number): void {
     if (!notches || !Number.isFinite(notches) || !(this.timeScale.width > 0)) return;
+    const spacingBefore = this.timeScale.spacing;
     this.timeScale.zoom(ZOOM_NOTCH ** notches, anchorX);
-    // Auto Fit Data: fewer bars on screen usually span a narrower high-low, so the price scale
-    // narrows with the time zoom on the same tick and the candles grow taller as they widen.
-    this.recalculateVisiblePriceRange();
+    // Auto Fit Data zooms price together with time: the same bars get wider and taller in one
+    // ratio, so the price range changes by the inverse of the spacing change around the pointer.
+    this.zoomPriceWithTime(spacingBefore, anchorY);
+  }
+
+  // Auto Fit Data's proportional zoom, as TradingView's automatic scale does while zooming: a
+  // time zoom by `k` also scales the price pane's range by `1 / k` around the price under the
+  // pointer (its pane's centre when there is none), so candles grow or shrink in width and height
+  // by the same ratio and keep their shape. The pane stays automatic and its "A" button stays
+  // lit; `isAutoZoomHeld` keeps later paints from refitting the visible bars over this range until
+  // a pan, a reset or new data returns to the fitted view.
+  private zoomPriceWithTime(spacingBefore: number, anchorY?: number): void {
+    const price = this.panes[0];
+    const scale = price.scale;
+    if (!scale.isAuto || !(spacingBefore > 0) || !(this.timeScale.spacing > 0)) return;
+    const ratio = spacingBefore / this.timeScale.spacing;
+    if (!(ratio > 0) || Math.abs(ratio - 1) < 1e-12 || !(scale.height > 0) || !(scale.max > scale.min)) return;
+    const anchor = anchorY !== undefined && anchorY >= scale.top && anchorY <= scale.top + scale.height ? anchorY : scale.top + scale.height / 2;
+    scale.zoomAt(ratio, scale.yToPrice(anchor));
+    // `zoomAt` hands the scale to the user; this is still Auto Fit Data, just zoomed in ratio.
+    scale.isAuto = true;
+    this.isAutoZoomHeld = true;
   }
 
   // Back to the latest bar, as `scrollToEnd`, but the view travels there.
@@ -2610,6 +2652,7 @@ export class MeridianChart {
       return;
     }
     this.requestedView = null;
+    this.isAutoZoomHeld = false;
     for (const pane of this.panes) pane.scale.reset();
     let time = 0;
     this.startMotion('return', (elapsed) => {
@@ -2647,6 +2690,7 @@ export class MeridianChart {
     this.wheel = { x: 0, y: 0, time: 0 };
     this.timeScale.spacing = DEFAULT_TIME_SPACING;
     this.timeScale.scrollToEnd();
+    this.isAutoZoomHeld = false;
     this.recalculateVisiblePriceRange();
     this.invalidate();
   }
@@ -2658,6 +2702,7 @@ export class MeridianChart {
   private setPriceAutoFit(pane: Pane, isAutoFit: boolean): void {
     if (isAutoFit) pane.scale.reset();
     else pane.scale.isAuto = false;
+    this.isAutoZoomHeld = false;
     this.syncAutoButton();
     this.invalidate();
   }
@@ -2680,9 +2725,9 @@ export class MeridianChart {
   //  - over the plot or the time axis a vertical step zooms the bar spacing by a tenth per notch
   //    (at most one notch per event) around the bar under the pointer, so the spot being looked
   //    at stays put and the scroll offset is carried by the right edge. Ctrl/Cmd do not swap the
-  //    axis. While Auto Fit Data is on, the same tick refits the price scale to the visible
-  //    candles, so zooming in leaves fewer, wider candles and makes them taller too; while it
-  //    is off, the manual price range stays untouched.
+  //    axis. With Auto Fit Data on, price zooms with time in the same ratio around the pointer's
+  //    price, so the candles grow wider and taller together and keep their shape; with it off,
+  //    the manual price range stays untouched.
   //  - over the price axis a vertical step zooms only that pane's price scale by about 3% per
   //    notch, anchored at the price under the pointer so it keeps its pixel. It never changes
   //    the bar spacing or scroll offset, and the manual zoom takes the scale off Auto Fit Data.
@@ -2707,7 +2752,8 @@ export class MeridianChart {
     if (deltaY) {
       this.stopMotion();
       const p = this.point(event);
-      if (this.regionAt(p) === 'price-axis') {
+      const region = this.regionAt(p);
+      if (region === 'price-axis') {
         // Same direction as TradingView's price scale: wheel down widens the range (zooms out),
         // wheel up narrows it (zooms in), keeping the price under the pointer on the same row.
         const pane = this.paneAt(p.y) ?? this.panes[0];
@@ -2715,12 +2761,13 @@ export class MeridianChart {
         pane.scale.zoomAt(SCALE_ZOOM_NOTCH ** notches, pane.scale.yToPrice(p.y));
       } else {
         const anchorX = Math.max(0, Math.min(this.plotWidth, p.x));
-        this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX);
+        this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX, region === 'plot' ? p.y : undefined);
       }
     }
     if (deltaX) {
       this.stopMotion();
       this.timeScale.pan(-WHEEL_PAN_PX * deltaX);
+      this.isAutoZoomHeld = false;
       this.recalculateVisiblePriceRange();
     }
     this.invalidate();
@@ -2765,10 +2812,14 @@ export class MeridianChart {
       if (event.shiftKey && !isMod && !event.altKey) {
         if (isLeft) this.timeScale.rightEdge = Math.min(this.timeScale.lastIndex, this.plotWidth / this.timeScale.spacing);
         else this.scrollToEnd();
-      } else this.timeScale.pan((isLeft ? 1 : -1) * this.timeScale.spacing * (isMod || event.altKey ? 10 : 1));
+      } else {
+        this.isAutoZoomHeld = false;
+        this.timeScale.pan((isLeft ? 1 : -1) * this.timeScale.spacing * (isMod || event.altKey ? 10 : 1));
+      }
       this.recalculateVisiblePriceRange();
     } else if (event.key === 'Home') {
       this.requestedView = null;
+      this.isAutoZoomHeld = false;
       this.timeScale.rightEdge = Math.min(this.timeScale.lastIndex, this.plotWidth / this.timeScale.spacing);
       this.recalculateVisiblePriceRange();
     } else if (event.key === 'End') {
@@ -2893,7 +2944,10 @@ export class MeridianChart {
   private continueDrag(drag: Drag, p: Pt): void {
     switch (drag.kind) {
       case 'pan': {
-        if (p.x !== drag.lastX) this.requestedView = null;
+        if (p.x !== drag.lastX) {
+          this.requestedView = null;
+          this.isAutoZoomHeld = false;
+        }
         this.timeScale.pan(p.x - drag.lastX);
         if (!drag.pane.scale.isAuto) drag.pane.scale.shift(p.y - drag.lastY);
         else this.recalculateVisiblePriceRange();
@@ -2919,8 +2973,9 @@ export class MeridianChart {
         const to = Math.max(0, Math.min(this.plotWidth, this.plotWidth - p.x));
         if (!from || !to) break;
         this.requestedView = null;
+        const spacingBefore = this.timeScale.spacing;
         this.timeScale.zoom(drag.spacing * to / from / this.timeScale.spacing, this.plotWidth);
-        this.recalculateVisiblePriceRange();
+        this.zoomPriceWithTime(spacingBefore);
         break;
       }
       case 'separator': {
@@ -3173,6 +3228,7 @@ export class MeridianChart {
       scale.min = Math.min(...values);
       scale.max = Math.max(...values);
       scale.isAuto = false;
+      this.isAutoZoomHeld = false;
     }
     this.applyTool(null, true);
   }
@@ -3783,10 +3839,11 @@ export class MeridianChart {
     return Number.isFinite(low) && Number.isFinite(high) ? [low, high] : null;
   }
 
-  // Auto Fit Data's price step, called straight after every horizontal zoom or pan (wheel, pinch,
-  // keyboard, axis drag, view buttons) so the tick that changed the horizontal view has already
-  // narrowed or widened the price bounds to the bars now on screen. Repainting stays batched in
-  // `invalidate()`, so this adds no extra frame or flicker; manual panes are skipped by `fitScales`.
+  // Auto Fit Data's price step, called straight after every horizontal pan or fitted view change
+  // so the tick that changed the horizontal view has already narrowed or widened the price
+  // bounds to the bars now on screen. A proportional zoom (`isAutoZoomHeld`) keeps its range
+  // until a pan, a reset or new data. Repainting stays batched in `invalidate()`, so this adds no
+  // extra frame or flicker; manual panes are skipped by `fitScales`.
   private recalculateVisiblePriceRange(): void {
     if (!(this.plotWidth > 0) || !this.barList.length) return;
     const { from, to } = this.timeScale.visible();
@@ -3796,10 +3853,12 @@ export class MeridianChart {
   // Auto Fit Data. Only panes in auto mode are measured and fitted, using the candles (and the
   // active indicator plots) whose bars are visible in [from, to]; a pane taken off Auto Fit Data is
   // skipped completely, so zooming, panning, resizing or streaming quotes never move its range.
+  // The price pane of a proportional zoom (`isAutoZoomHeld`) is skipped too: its range was already
+  // scaled by the spacing change and refitting it would break the candle ratio.
   private fitScales(from: number, to: number): void {
     const price = this.panes[0];
     const ranges = new Map<string, [number, number]>();
-    if (price.scale.isAuto) {
+    if (price.scale.isAuto && !this.isAutoZoomHeld) {
       const range = this.visiblePriceRange(from, to);
       if (range) ranges.set(price.id, range);
       const base = this.barList[Math.max(0, Math.min(from, this.barList.length - 1))]?.close;
@@ -3809,6 +3868,9 @@ export class MeridianChart {
       if (!study.isVisible || !study.output) continue;
       const pane = this.panes.find((candidate) => candidate.id === study.paneId);
       if (!pane || !pane.scale.isAuto) continue;
+      // Same guard for overlay studies on the price pane: their range must not refit over a
+      // proportional zoom.
+      if (pane === price && this.isAutoZoomHeld) continue;
       const range = ranges.get(study.paneId) ?? [Infinity, -Infinity];
       for (const plot of shownPlots(study.output)) {
         const offset = plot.offset ?? 0;

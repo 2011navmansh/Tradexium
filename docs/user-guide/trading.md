@@ -69,9 +69,12 @@ Switch between bar, candlestick and line charts with Alt+1, Alt+2 and Alt+3. Hol
 baseline and Heikin Ashi charts are on the toolbar and in the **Charts** menu.
 
 Charts are drawn by Meridian, Tradexium's own chart engine. Drag the chart to scroll; scrolling back
-loads older history. The mouse wheel zooms as TradingView does: a little per notch, keeping the latest
-bar in place (hold Ctrl to zoom around the pointer), down to two bars across the chart. Over the
-price axis the wheel zooms only the price scale, around the price under the pointer. Drag the price
+loads older history. The mouse wheel zooms as TradingView does: a little per notch around the bar
+under the pointer, down to two bars across the chart. With Auto Fit Data on, the same zoom scales
+the price range by the same ratio around the price under the pointer, so candles grow wider and
+taller together; panning refits the price scale to the visible bars. Over the
+price axis the wheel zooms only the price scale, around the price under the pointer, and hands the
+scale to manual control. Drag the price
 axis to rescale it (double-click it to return to automatic scaling); the "A" button at the foot of
 the axis lights while automatic scaling fits the visible bars and a click toggles it. Drag the time axis to change the
 bar spacing (left spreads the bars, right squeezes them), and drag the boundary between panes to resize
