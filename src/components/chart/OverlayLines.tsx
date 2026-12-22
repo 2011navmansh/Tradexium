@@ -1,4 +1,4 @@
-import { useEffect, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import type { MeridianChart } from '@meridian/charts';
 import { formatMoney, formatPrice } from '../../lib/format';
 import { hoverTrade, leaveTrade, togglePinnedTrade } from '../../lib/trade-focus';
@@ -23,9 +23,9 @@ export interface OverlayLine {
   // A stop-loss or take-profit level of a live trade: always on show, sweeping in with the trade's
   // own animation when it first appears.
   isLevel?: boolean;
-  // Where the label's right edge sits from the line's right edge; the order window's draft uses
-  // it to stay over the newest candle while the chart pans or keeps a right margin.
-  labelRight?: number;
+  // The x the label centres on (the overlay's coordinates), so the order window's draft pills sit
+  // right over the newest candle and travel with it while the chart pans.
+  labelX?: number;
   moneyAt?: (price: number) => number;
   ghosts?: { kind: 'sl' | 'tp'; line: OverlayLine }[];
   onClose?: () => void;
@@ -65,6 +65,26 @@ interface LineHandleProps {
 export function LineHandle({ line, y, left, width, labelOffset, focus, edit, digits, currency, onStartDrag, onApply, onDiscard }: LineHandleProps) {
   const money = line.moneyAt?.(line.price);
   const group = line.group;
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [pillWidth, setPillWidth] = useState(0);
+  useLayoutEffect(() => {
+    const label = labelRef.current;
+    if (!label) return;
+    const measure = () => setPillWidth(Math.ceil(label.getBoundingClientRect().width));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(label);
+    return () => observer.disconnect();
+  }, [line.label, line.labelX]);
+  // Centred over the newest candle, kept inside the plot with a small gap at either edge.
+  const containerWidth = width - left;
+  const half = pillWidth / 2;
+  const labelCenter = line.labelX === undefined
+    ? null
+    : Math.max(half + 4, Math.min(containerWidth - half - 4, line.labelX - left));
+  const labelStyle = labelCenter !== null
+    ? { left: labelCenter, right: 'auto', transform: `translateX(-50%)${labelOffset ? ` translateY(${labelOffset}px)` : ''}` }
+    : { right: undefined, transform: labelOffset ? `translateY(${labelOffset}px)` : undefined };
   // The filled side pill and the tint follow the trade's side: the line's own side field, or the
   // label's leading Buy or Sell when the caller left it out.
   const side = line.side ?? (/^buy/i.test(line.label) ? 'buy' as const : /^sell/i.test(line.label) ? 'sell' as const : null);
@@ -85,8 +105,9 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
     >
       <span className="overlay-rule" />
       <span
+        ref={labelRef}
         className="overlay-label"
-        style={{ right: line.labelRight ?? undefined, transform: labelOffset ? `translateY(${labelOffset}px)` : undefined }}
+        style={labelStyle}
       >
         <span className="overlay-chip">
           {side && <b className={`overlay-side is-${side}`}>{side === 'buy' ? 'Buy' : 'Sell'}</b>}

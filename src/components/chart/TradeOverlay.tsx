@@ -204,9 +204,9 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
   const draft = useStore(orderDraft, (state) => state);
   const isOrderWindowOpen = useStore(workspace, (state) => state.dialog?.kind === 'order');
   if (isOrderWindowOpen && draft.symbol === symbol && canTrade) {
-    // The draft pills sit over the newest candle, so they travel with it while the chart pans
-    // sideways and stay out of the empty margin to its right.
-    const labelRight = geometry.lastX === null ? undefined : Math.round(Math.min(Math.max(geometry.width - geometry.lastX, 44), geometry.width - 120));
+    // The draft pills sit centred over the newest candle, so they travel with it while the chart
+    // pans sideways and stay out of the empty margin to its right.
+    const labelX = geometry.lastX === null ? undefined : geometry.lastX;
     const entry = draft.kind === 'market'
       ? (draft.side === 'buy' ? tick?.ask ?? tick?.bid ?? 0 : tick?.bid ?? tick?.ask ?? 0)
       : draft.price;
@@ -219,7 +219,7 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       },
     });
     lines.push({
-      id: 'draft-entry', role: draft.kind === 'market' ? 'position' : 'pending', price: entry, labelRight,
+      id: 'draft-entry', role: draft.kind === 'market' ? 'position' : 'pending', price: entry, labelX,
       label: `${draft.side === 'buy' ? 'Buy' : 'Sell'} ${draft.kind === 'market' ? 'market' : draft.kind} ${formatVolume(draft.volume)}`,
       isDraggable: draft.kind !== 'market', group: 'draft',
       ...(draft.kind === 'market' ? {} : { onMove: (value: number) => orderDraft.set({ price: value }) }),
@@ -231,12 +231,12 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       ],
     });
     if (draft.sl > 0) lines.push({
-      id: 'draft-sl', role: 'stop', price: draft.sl, label: `SL ${formatVolume(draft.volume)}`, isDraggable: true, group: 'draft', labelRight,
+      id: 'draft-sl', role: 'stop', price: draft.sl, label: `SL ${formatVolume(draft.volume)}`, isDraggable: true, group: 'draft', labelX,
       moneyAt: moneyPerUnit === null ? undefined : (price: number) => moneyAt(draft.side, entry, draft.volume, price, moneyPerUnit),
       onMove: (value: number) => orderDraft.set({ sl: value, side: sideForLevel('sl', value, entry) }),
     });
     if (draft.tp > 0) lines.push({
-      id: 'draft-tp', role: 'target', price: draft.tp, label: `TP ${formatVolume(draft.volume)}`, isDraggable: true, group: 'draft', labelRight,
+      id: 'draft-tp', role: 'target', price: draft.tp, label: `TP ${formatVolume(draft.volume)}`, isDraggable: true, group: 'draft', labelX,
       moneyAt: moneyPerUnit === null ? undefined : (price: number) => moneyAt(draft.side, entry, draft.volume, price, moneyPerUnit),
       onMove: (value: number) => orderDraft.set({ tp: value, side: sideForLevel('tp', value, entry) }),
     });
