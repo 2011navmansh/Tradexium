@@ -391,6 +391,108 @@ test('Auto Fit Data fits only the visible candles and locking it keeps the manua
   }
 });
 
+test('Auto Fit Data refits the price scale from only the visible bars on every zoom tick', async () => {
+  const { window, dom } = setup();
+  // Rising candles: each bar spans 99 + i to 101 + i. A fit that reached off-screen bars, or
+  // kept the range from the previous zoom level, would leave the visible range the wrong size.
+  const provider = {
+    getBars: async (_symbol: string, _timeframe: string, range: { limit: number }) =>
+      Array.from({ length: Math.min(range.limit, 300) }, (_, index) => ({
+        time: Date.UTC(2026, 0, 1) + index * 86_400_000,
+        open: 100 + index,
+        high: 101 + index,
+        low: 99 + index,
+        close: 100.5 + index,
+        volume: 1000,
+      })),
+  };
+  const host = window.document.getElementById('host')!;
+  const chart = new MeridianChart(host, { symbol: 'TEST', timeframe: '1D', provider, theme: meridianDark, historyBars: 200 });
+  try {
+    await wait(120);
+    const chart_ = chart as unknown as Record<string, never> as {
+      plotWidth: number;
+      timeScale: { spacing: number; visible: () => { from: number; to: number } };
+      panes: { scale: { min: number; max: number; isAuto: boolean; priceToY: (price: number) => number } }[];
+    };
+    const scale = chart_.panes[0].scale;
+    const ts = chart_.timeScale;
+    const canvas = host.querySelector('canvas')!;
+    // The fitted range is the lowest low and highest high of the candles whose slot touches the
+    // plot, with the 10% top/bottom padding: 10% of the padded span is 12.5% of the data span.
+    const fitted = () => {
+      const { from, to } = ts.visible();
+      const low = 99 + from;
+      const high = 101 + to;
+      const pad = (high - low) * 0.125;
+      return { min: low - pad, max: high + pad };
+    };
+    const assertFitted = (label: string) => {
+      const expected = fitted();
+      assert.ok(Math.abs(scale.min - expected.min) < 1e-6, `${label}: the axis starts at the lowest visible low plus padding`);
+      assert.ok(Math.abs(scale.max - expected.max) < 1e-6, `${label}: the axis ends at the highest visible high plus padding`);
+    };
+    assertFitted('initial view');
+    const wheelAt = (x: number, deltaY: number, deltaX = 0) => {
+      canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: x, clientY: 250, deltaY, deltaX, deltaMode: 0 }));
+    };
+    const candleHeight = (index: number) => scale.priceToY(101 + index) - scale.priceToY(99 + index);
+
+    // Zooming in over the plot widens the bar spacing and puts fewer bars on screen. Auto Fit
+    // Data narrows the price bounds on the same tick, before any repaint, so the candles that
+    // remain grow taller in the same proportion as they grow wider.
+    const spacingBefore = ts.spacing;
+    const edgeBefore = ts.visible();
+    const rangeBefore = scale.max - scale.min;
+    const heightBefore = candleHeight(edgeBefore.to);
+    wheelAt(chart_.plotWidth / 2, -100);
+    assert.ok(Math.abs(ts.spacing / spacingBefore - 1.1) < 1e-9, 'the wheel tick widens the bar spacing by 1.1x');
+    const afterZoomIn = ts.visible();
+    assert.ok(afterZoomIn.to - afterZoomIn.from < edgeBefore.to - edgeBefore.from, 'the wheel tick leaves fewer bars on screen');
+    assert.ok(scale.max - scale.min < rangeBefore, 'the price range narrows on the same tick, before any repaint');
+    assertFitted('right after the zoom-in tick');
+    assert.ok(candleHeight(afterZoomIn.to) > heightBefore, 'the candles left on screen are taller after zooming in');
+    // A second tick keeps narrowing the range: it never holds the first zoom level's range.
+    const rangeAfterOne = scale.max - scale.min;
+    wheelAt(chart_.plotWidth / 2, -100);
+    assert.ok(scale.max - scale.min < rangeAfterOne, 'a second tick narrows the price range again');
+    assertFitted('right after the second zoom-in tick');
+    await wait(60);
+    assertFitted('after the repaint');
+
+    // Zooming back out over the plot brings more bars into view and widens the price range again.
+    const rangeZoomedIn = scale.max - scale.min;
+    wheelAt(chart_.plotWidth / 2, 100);
+    assert.ok(scale.max - scale.min > rangeZoomedIn, 'zooming out widens the price range on the same tick');
+    assertFitted('right after the zoom-out tick');
+    await wait(60);
+    assertFitted('after the zoom-out repaint');
+
+    // Panning to older bars refits to the newly visible candles the same way.
+    const beforePan = ts.visible();
+    wheelAt(chart_.plotWidth / 2, 0, -100);
+    assert.ok(ts.visible().from < beforePan.from, 'a horizontal wheel scroll brings older bars into view');
+    assertFitted('right after the pan tick');
+    await wait(60);
+    assertFitted('after the pan repaint');
+
+    // With Auto Fit Data off, the wheel still zooms time only: the manual price bounds stay put.
+    scale.isAuto = false;
+    const manualMin = scale.min;
+    const manualMax = scale.max;
+    const spacingManual = ts.spacing;
+    wheelAt(chart_.plotWidth / 2, -100);
+    assert.ok(ts.spacing > spacingManual, 'the wheel still zooms the time axis while Auto Fit Data is off');
+    assert.equal(scale.min, manualMin, 'a manual scale keeps its lower bound through a wheel zoom');
+    assert.equal(scale.max, manualMax, 'a manual scale keeps its upper bound through a wheel zoom');
+    wheelAt(chart_.plotWidth / 2, 0, -100);
+    assert.equal(scale.min, manualMin, 'a manual scale keeps its lower bound through a pan');
+    assert.equal(scale.max, manualMax, 'a manual scale keeps its upper bound through a pan');
+  } finally {
+    dom.window.close();
+  }
+});
+
 test('the scale menu names the pending type that can rest at the price', async () => {
   const { window, dom } = setup();
   const provider = {
