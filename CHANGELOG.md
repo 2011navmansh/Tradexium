@@ -13,15 +13,18 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   open the ticket pending at that price — a limit or a stop, whichever side of the market allows —
   instead of a market order, and the menu names the type it will use. Asking again while the
   ticket is open refills it with the new price.
-- **Chart scale and zoom behave like TradingView's.** The wheel over the plot or time axis zooms
-  the bar spacing by a tenth per notch around the right edge (Ctrl/Cmd around the pointer),
-  immediately and every time; Shift + wheel or a horizontal wheel scrolls the plot. The wheel
-  over the price axis always zooms the price range around its centre at once and hands the scale
-  from Auto to the user. Auto fits the visible bars again, leaving a manual range untouched on
-  horizontal zoom, and a small "A" button at the foot of the price axis (or a double-click on
-  the axis) returns it to Auto. The pan bounds now match TradingView: at least two bars stay on
-  screen either way, so zooming in lets the newest bar drift left as the empty right margin
-  grows, and the default right margin is 10 bars.
+- **The wheel zooms only the time axis, and Auto Fit Data is respected.** A wheel notch over the
+  plot, time axis or price axis changes the bar spacing by a tenth around the bar under the
+  pointer, so that bar stays put and the right edge absorbs the zoom without the scroll offset
+  jumping (over the price axis the right edge anchors, keeping the right offset). The wheel never
+  zooms the price scale directly and Ctrl/Cmd does not swap the axis. With **Auto Fit Data**
+  checked (its checkbox in the price scale's right-click menu, the "A" button at the foot of the
+  axis, or a double-click on the axis), the price scale fits the lowest low and highest high of
+  the candles and active indicator plots whose slots touch the view, plus the configured top and
+  bottom margins, on every zoom, pan and repaint. Unchecked, the price scale locks the manual
+  range, so zooming, panning, resizing and streaming quotes leave it exactly where the user put
+  it. Shift + wheel or a horizontal wheel still scrolls the plot; the pan bounds keep at least
+  two bars on screen either way, and the default right margin is 10 bars.
 
 ## [2.5.0] - 2026-12-20
 

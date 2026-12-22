@@ -385,10 +385,9 @@ const GLIDE_RELEASE_MS = 70;
 const GLIDE_SAMPLES = 5;
 // No release moves the view faster than its own width in this long.
 const GLIDE_FASTEST_MS = 160;
-// TradingView's zoom steps: one 100-unit wheel notch changes the bar spacing by a tenth, and a
-// notch of the price axis narrows or widens the price range by about 3%. Both apply at once.
+// TradingView's zoom steps: one 100-unit wheel notch changes the bar spacing by a tenth at once.
+// The wheel only ever zooms the time scale; the price scale follows Auto Fit Data or the user.
 const ZOOM_NOTCH = 1.1;
-const SCALE_ZOOM_NOTCH = 1.03;
 const ZOOM_BUTTON_NOTCHES = 2.4;
 const RETURN_MS = 360;
 // A horizontal (or Shift-swapped) wheel scrolls the plot this many pixels per 100 wheel units.
@@ -658,8 +657,8 @@ export class MeridianChart {
     // manual: one click hands it back to Auto (fitting the visible data again).
     this.autoButton = element('button', 'mc-auto-button', this.main);
     this.autoButton.type = 'button';
-    this.autoButton.title = 'Auto (fits data to screen)';
-    this.autoButton.setAttribute('aria-label', 'Auto scale');
+    this.autoButton.title = 'Auto Fit Data (fits visible bars on screen)';
+    this.autoButton.setAttribute('aria-label', 'Auto Fit Data');
     this.autoButton.textContent = 'A';
     this.autoButton.addEventListener('click', () => this.resetPriceScale());
     this.viewBar = element('div', 'mc-viewbar', this.main);
@@ -2391,7 +2390,7 @@ export class MeridianChart {
   private scaleMenu(pane: Pane): MenuEntry[] {
     const scale = pane.scale;
     const entries: MenuEntry[] = [
-      { label: 'Auto (fits data to screen)', isChecked: scale.isAuto, action: () => { if (scale.isAuto) { scale.isAuto = false; this.invalidate(); } else this.resetPriceScale(pane); } },
+      { label: 'Auto Fit Data', isChecked: scale.isAuto, action: () => this.setPriceAutoFit(pane, !scale.isAuto) },
       { label: 'Reset price scale', icon: 'reset', shortcut: 'Alt+R', action: () => this.resetPriceScale(pane) },
     ];
     if (pane !== this.panes[0]) return entries;
@@ -2562,22 +2561,13 @@ export class MeridianChart {
     });
   }
 
-  // Time-scale zoom, as TradingView's wheel: `notches` of 100 wheel units, each a tenth of the
-  // spacing. A plain step anchors at the right edge (the right offset stays put); Ctrl/Cmd
-  // anchors at the bar under the pointer. Applied at once, so fast spins neither queue nor
-  // overshoot and zooming in always responds on the same event.
+  // Time-scale zoom: `notches` of 100 wheel units, each a tenth of the bar spacing. A wheel step
+  // passes the pointer's x, so the bar under the cursor stays at the same pixel and the right
+  // edge absorbs the rest; the view buttons leave the right edge anchored. Applied at once, so
+  // fast spins neither queue nor overshoot and zooming in always responds on the same event.
   private zoomTime(notches: number, anchorX = this.plotWidth): void {
     if (!notches || !Number.isFinite(notches) || !(this.timeScale.width > 0)) return;
     this.timeScale.zoom(ZOOM_NOTCH ** notches, anchorX);
-  }
-
-  // Price-axis wheel zoom, as TradingView's: wheel up (`zoomIn` > 0) narrows the range and wheel
-  // down widens it, around the pane's centre; touching the axis hands the scale from Auto to the
-  // user. The time scale is never touched from the price axis, whatever scale mode the pane is in.
-  private zoomPriceScale(pane: Pane, zoomIn: number): void {
-    const step = Math.max(-2, Math.min(2, zoomIn));
-    if (!step) return;
-    pane.scale.stretch(Math.max(0.5, Math.min(2, SCALE_ZOOM_NOTCH ** -step)));
   }
 
   // Back to the latest bar, as `scrollToEnd`, but the view travels there.
@@ -2628,19 +2618,27 @@ export class MeridianChart {
     this.invalidate();
   }
 
-  // Back to Auto: the price scale fits the visible data again. TradingView's double-click on the
-  // price axis, the "A" button at the foot of the axis, and its scale menu all come here.
-  private resetPriceScale(pane = this.panes[0]): void {
-    pane.scale.reset();
+  // Auto Fit Data: on, the price scale fits the visible bars on the next paint; off, the range is
+  // locked exactly where it is and only the user (dragging the axis) moves it. TradingView's
+  // checkbox in the price scale's context menu, its double-click and the "A" button all come here.
+  private setPriceAutoFit(pane: Pane, isAutoFit: boolean): void {
+    if (isAutoFit) pane.scale.reset();
+    else pane.scale.isAuto = false;
     this.invalidate();
   }
 
-  // TradingView's wheel, edge for edge:
-  //  - over the plot or the time axis, a vertical step zooms the time scale by a tenth per notch
-  //    (at most one notch per event) around the right edge; with Ctrl/Cmd it zooms around the bar
-  //    under the pointer instead. The price scale is left alone.
-  //  - over a price axis, a vertical step zooms that pane's price scale around its centre (wheel
-  //    up narrows, wheel down widens) and takes it off Auto; the time scale is left alone.
+  private resetPriceScale(pane = this.panes[0]): void {
+    this.setPriceAutoFit(pane, true);
+  }
+
+  // TradingView's wheel, for the time axis only:
+  //  - a vertical step zooms the bar spacing by a tenth per notch (at most one notch per event)
+  //    around the bar under the pointer, so the spot being looked at stays put and the scroll
+  //    offset is carried by the right edge. Over the price axis there is no plot bar under the
+  //    pointer, so the step anchors at the right edge (the right offset stays put). Ctrl/Cmd do
+  //    not change the axis or swap it: the horizontal scale is the only thing the wheel zooms.
+  //  - the price scale is never zoomed from a wheel event. While Auto Fit Data is on, the next
+  //    paint fits it to the visible candles; while it is off, the manual range stays untouched.
   //  - a horizontal step scrolls the plot 0.8px per unit. Off macOS Shift swaps the axes, so
   //    Shift+wheel scrolls horizontally. A gesture that is mostly one axis drops the other.
   private onWheel = (event: WheelEvent): void => {
@@ -2662,14 +2660,8 @@ export class MeridianChart {
     if (deltaY) {
       this.stopMotion();
       const p = this.point(event);
-      const onPriceAxis = p.x >= this.plotWidth && p.y < this.height - TIME_AXIS_HEIGHT;
-      if (onPriceAxis) {
-        this.zoomPriceScale(this.paneAt(p.y) ?? this.panes[0], -deltaY);
-      } else {
-        const isAtPointer = event.ctrlKey || event.metaKey;
-        const anchorX = isAtPointer ? Math.max(1, Math.min(p.x, this.plotWidth - 2)) : this.plotWidth;
-        this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX);
-      }
+      const anchorX = Math.max(0, Math.min(this.plotWidth, p.x));
+      this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX);
     }
     if (deltaX) {
       this.stopMotion();
@@ -3704,29 +3696,39 @@ export class MeridianChart {
     return study.paneId === 'price' ? formatPrice(value, this.precision) : formatValue(value);
   }
 
+  // Auto Fit Data. Only panes in auto mode are measured and fitted, using the candles (and the
+  // active indicator plots) whose bars are visible in [from, to]; a pane taken off Auto Fit Data is
+  // skipped completely, so zooming, panning, resizing or streaming quotes never move its range.
   private fitScales(from: number, to: number): void {
     const price = this.panes[0];
-    let low = Infinity;
-    let high = -Infinity;
-    for (let index = from; index <= to; index++) {
-      const bar = this.displayBars[index];
-      if (!bar) continue;
-      if (this.priceStyle === 'line' || this.priceStyle === 'area' || this.priceStyle === 'baseline') {
-        low = Math.min(low, bar.close);
-        high = Math.max(high, bar.close);
-      } else {
-        low = Math.min(low, bar.low);
-        high = Math.max(high, bar.high);
+    const ranges = new Map<string, [number, number]>();
+    if (price.scale.isAuto) {
+      let low = Infinity;
+      let high = -Infinity;
+      for (let index = from; index <= to; index++) {
+        const bar = this.displayBars[index];
+        if (!bar) continue;
+        if (this.priceStyle === 'line' || this.priceStyle === 'area' || this.priceStyle === 'baseline') {
+          low = Math.min(low, bar.close);
+          high = Math.max(high, bar.close);
+        } else {
+          low = Math.min(low, bar.low);
+          high = Math.max(high, bar.high);
+        }
       }
+      const focus = this.priceFocus;
+      if (focus && this.timeScale.timeAt(from) <= focus.to && this.timeScale.timeAt(to) >= focus.from) {
+        low = Math.min(low, focus.low);
+        high = Math.max(high, focus.high);
+      }
+      ranges.set(price.id, [low, high]);
+      const base = this.barList[Math.max(0, Math.min(from, this.barList.length - 1))]?.close;
+      if (base) price.scale.base = base;
     }
-    const focus = this.priceFocus;
-    if (focus && this.timeScale.timeAt(from) <= focus.to && this.timeScale.timeAt(to) >= focus.from) {
-      low = Math.min(low, focus.low);
-      high = Math.max(high, focus.high);
-    }
-    const ranges = new Map<string, [number, number]>([[price.id, [low, high]]]);
     for (const study of this.studies) {
       if (!study.isVisible || !study.output) continue;
+      const pane = this.panes.find((candidate) => candidate.id === study.paneId);
+      if (!pane || !pane.scale.isAuto) continue;
       const range = ranges.get(study.paneId) ?? [Infinity, -Infinity];
       for (const plot of shownPlots(study.output)) {
         const offset = plot.offset ?? 0;
@@ -3745,13 +3747,10 @@ export class MeridianChart {
       }
       ranges.set(study.paneId, range);
     }
-    const base = this.barList[Math.max(0, Math.min(from, this.barList.length - 1))]?.close;
-    if (base) price.scale.base = base;
     for (const pane of this.panes) {
+      if (!pane.scale.isAuto) continue;
       const range = ranges.get(pane.id);
       if (!range || !Number.isFinite(range[0]) || !Number.isFinite(range[1])) continue;
-      // Auto fits the visible data. A manual scale is never touched here, so zooming or panning
-      // time never moves the price range the user set (TradingView's Auto switch).
       pane.scale.fit(range[0], range[1]);
     }
   }
@@ -3783,7 +3782,7 @@ export class MeridianChart {
     if (!this.plotWidth || !this.height) return;
     this.applyRequestedView();
 
-    const { from, to } = this.timeScale.visible();
+    let { from, to } = this.timeScale.visible();
     const hasBars = this.barList.length > 0;
     if (hasBars) this.fitScales(from, to);
     const isPriceAuto = this.panes[0].scale.isAuto;
@@ -3797,6 +3796,10 @@ export class MeridianChart {
         this.axisWidth = axisWidth;
         this.layout();
         this.applyRequestedView();
+        // The plot just changed width under the fit: measure the visible bars again so Auto Fit
+        // Data and the candles painted below use the final plot width, not the previous axis width.
+        ({ from, to } = this.timeScale.visible());
+        if (hasBars) this.fitScales(from, to);
       }
     }
     this.settleRequestedView();

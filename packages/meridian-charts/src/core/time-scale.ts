@@ -136,8 +136,15 @@ export class TimeScale {
     return Math.max(0, Math.round(this.xToIndex(x)));
   }
 
+  // The bars whose slot (half a bar either side of their centre) touches the plot. The edges of
+  // the viewport fall between bars, so rounding out to whole bars would pull in the neighbouring
+  // off-screen bar; Auto Fit Data would then stretch the price scale for candles nobody can see.
   visible(): { from: number; to: number } {
-    return { from: Math.max(0, Math.floor(this.xToIndex(0))), to: Math.min(this.lastIndex, Math.ceil(this.rightEdge)) };
+    const left = this.xToIndex(0);
+    return {
+      from: Math.max(0, Math.ceil(left - 0.5)),
+      to: Math.min(this.lastIndex, Math.floor(this.rightEdge + 0.5)),
+    };
   }
 
   // Fits the logical range [from, to] into the width, within the spacing limits.
@@ -159,9 +166,9 @@ export class TimeScale {
   }
 
   // Zooms around the bar under `anchorX`: that bar stays at the same pixel while the spacing
-  // changes, and the right edge absorbs the rest. The default anchor is the plot's right edge,
-  // which is what a plain wheel step uses: the right offset (empty future bars) stays put and the
-  // candles grow away from it, TradingView's way.
+  // changes, and the right edge absorbs the rest. The wheel passes the pointer's x (or the plot's
+  // right edge when the pointer is over the price axis), so the scroll offset stays put; the view
+  // buttons leave the default anchor at the right edge.
   zoom(factor: number, anchorX = this.width): void {
     if (!(factor > 0) || !Number.isFinite(factor) || !(this.width > 0)) return;
     const x = Math.max(0, Math.min(this.width, anchorX));
