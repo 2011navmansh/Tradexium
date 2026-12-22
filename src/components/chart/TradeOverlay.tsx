@@ -234,11 +234,17 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       id: 'draft-sl', role: 'stop', price: draft.sl, label: `SL ${formatVolume(draft.volume)}`, isDraggable: true, group: 'draft', labelX,
       moneyAt: moneyPerUnit === null ? undefined : (price: number) => moneyAt(draft.side, entry, draft.volume, price, moneyPerUnit),
       onMove: (value: number) => orderDraft.set({ sl: value, side: sideForLevel('sl', value, entry) }),
+      // The draft pill's × clears the stop loss from the order being composed, leaving the take profit.
+      onClose: () => { playSound('click'); orderDraft.set({ sl: 0 }); },
+      closeLabel: 'Remove stop loss',
     });
     if (draft.tp > 0) lines.push({
       id: 'draft-tp', role: 'target', price: draft.tp, label: `TP ${formatVolume(draft.volume)}`, isDraggable: true, group: 'draft', labelX,
       moneyAt: moneyPerUnit === null ? undefined : (price: number) => moneyAt(draft.side, entry, draft.volume, price, moneyPerUnit),
       onMove: (value: number) => orderDraft.set({ tp: value, side: sideForLevel('tp', value, entry) }),
+      // The draft pill's × clears the take profit from the order being composed, leaving the stop loss.
+      onClose: () => { playSound('click'); orderDraft.set({ tp: 0 }); },
+      closeLabel: 'Remove take profit',
     });
   }
   const quoteFor = (side: 'buy' | 'sell') => (side === 'buy' ? tick?.bid : tick?.ask) ?? 0;
