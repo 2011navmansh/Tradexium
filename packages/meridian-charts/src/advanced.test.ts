@@ -48,6 +48,24 @@ test('percent and indexed scales label against the base price', () => {
   assert.ok(scale('log', 10, 1000).ticks(String).length >= 2);
 });
 
+test('zooming a price scale holds the anchor price at its pixel in every mode', () => {
+  for (const mode of ['normal', 'log', 'percent', 'indexed'] as const) {
+    const subject = scale(mode, 90, 130);
+    const anchor = 117.5;
+    const y = subject.priceToY(anchor);
+    const span = subject.max - subject.min;
+    subject.zoomAt(1.03, anchor);
+    close(subject.priceToY(anchor), y, 1e-6);
+    close(subject.max - subject.min, span * 1.03, 1e-9);
+    assert.equal(subject.isAuto, false, `${mode}: a manual zoom leaves Auto Fit Data`);
+    subject.zoomAt(1 / 1.03, anchor);
+    close(subject.priceToY(anchor), y, 1e-6);
+    close(subject.max - subject.min, span, 1e-9);
+    subject.zoomAt(1.03, NaN);
+    close(subject.max - subject.min, span, 1e-9);
+  }
+});
+
 test('saved chart settings are validated field by field', () => {
   assert.deepEqual(restoreSettings(undefined), defaultSettings);
   assert.deepEqual(restoreSettings('nonsense'), defaultSettings);

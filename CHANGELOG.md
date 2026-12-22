@@ -13,18 +13,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   open the ticket pending at that price — a limit or a stop, whichever side of the market allows —
   instead of a market order, and the menu names the type it will use. Asking again while the
   ticket is open refills it with the new price.
-- **The wheel zooms only the time axis, and Auto Fit Data is respected.** A wheel notch over the
-  plot, time axis or price axis changes the bar spacing by a tenth around the bar under the
-  pointer, so that bar stays put and the right edge absorbs the zoom without the scroll offset
-  jumping (over the price axis the right edge anchors, keeping the right offset). The wheel never
-  zooms the price scale directly and Ctrl/Cmd does not swap the axis. With **Auto Fit Data**
-  checked (its checkbox in the price scale's right-click menu, the "A" button at the foot of the
-  axis, or a double-click on the axis), the price scale fits the lowest low and highest high of
-  the candles and active indicator plots whose slots touch the view, plus the configured top and
-  bottom margins, on every zoom, pan and repaint. Unchecked, the price scale locks the manual
-  range, so zooming, panning, resizing and streaming quotes leave it exactly where the user put
-  it. Shift + wheel or a horizontal wheel still scrolls the plot; the pan bounds keep at least
-  two bars on screen either way, and the default right margin is 10 bars.
+- **The price axis zooms vertically, the plot and time axis zoom time, and Auto Fit Data is
+  honoured.** A wheel notch over the plot or time axis changes the bar spacing by a tenth around
+  the bar under the pointer, so that bar stays put and the right edge absorbs the zoom without the
+  scroll offset jumping. Over the price axis a notch instead zooms only that pane's price scale by
+  about 3% around the price under the pointer: scrolling down widens the range, scrolling up
+  narrows it, the bar spacing and scroll offset stay put, and the scale becomes manual. Ctrl/Cmd
+  do not swap the axes. With **Auto Fit Data** checked (its checkbox in the price scale's
+  right-click menu, the "A" button at the foot of the axis, or a double-click on the axis), the
+  price scale fits the lowest low and highest high of the candles and active indicator plots whose
+  slots touch the view, plus the configured top and bottom margins, on every zoom, pan and repaint.
+  The "A" button is lit while Auto Fit Data is on and dimmed while a manual price-axis drag or
+  wheel zoom holds the scale; clicking it toggles Auto Fit Data. Unchecked, the price scale locks
+  the manual range, so zooming, panning, resizing and streaming quotes leave it exactly where the
+  user put it. Shift + wheel or a horizontal wheel still scrolls the plot; the pan bounds keep at
+  least two bars on screen either way, and the default right margin is 10 bars.
 
 ## [2.5.0] - 2026-12-20
 

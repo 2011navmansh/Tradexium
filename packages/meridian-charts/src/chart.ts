@@ -330,6 +330,10 @@ interface PanSample {
 
 type ViewMotion = 'glide' | 'return';
 
+// The canvas is one surface split into three hit regions, as TradingView's is: the plot, the
+// price axis along its right side (one pane tall) and the time axis along the bottom.
+type CanvasRegion = 'plot' | 'price-axis' | 'time-axis';
+
 // The pill at the plot's lower right, in the order it is drawn.
 const viewControls = [
   { key: 'zoom-out', title: 'Zoom out', text: '', path: 'M3 8h10' },
@@ -385,9 +389,10 @@ const GLIDE_RELEASE_MS = 70;
 const GLIDE_SAMPLES = 5;
 // No release moves the view faster than its own width in this long.
 const GLIDE_FASTEST_MS = 160;
-// TradingView's zoom steps: one 100-unit wheel notch changes the bar spacing by a tenth at once.
-// The wheel only ever zooms the time scale; the price scale follows Auto Fit Data or the user.
+// TradingView's zoom steps: one 100-unit wheel notch changes the bar spacing by a tenth, and a
+// notch over the price axis widens or narrows that pane's price range by about 3%.
 const ZOOM_NOTCH = 1.1;
+const SCALE_ZOOM_NOTCH = 1.03;
 const ZOOM_BUTTON_NOTCHES = 2.4;
 const RETURN_MS = 360;
 // A horizontal (or Shift-swapped) wheel scrolls the plot this many pixels per 100 wheel units.
@@ -653,14 +658,15 @@ export class MeridianChart {
     scaleButton.setAttribute('aria-haspopup', 'menu');
     scaleButton.innerHTML = iconSvg('settings', 18);
     scaleButton.addEventListener('click', () => this.openScaleSettings());
-    // As in TradingView, a small "A" appears at the foot of the price axis while the scale is
-    // manual: one click hands it back to Auto (fitting the visible data again).
+    // As in TradingView, the "A" at the foot of the price axis is lit while Auto Fit Data is on
+    // and dimmed while the user holds the scale; a click toggles Auto Fit Data.
     this.autoButton = element('button', 'mc-auto-button', this.main);
     this.autoButton.type = 'button';
     this.autoButton.title = 'Auto Fit Data (fits visible bars on screen)';
     this.autoButton.setAttribute('aria-label', 'Auto Fit Data');
     this.autoButton.textContent = 'A';
-    this.autoButton.addEventListener('click', () => this.resetPriceScale());
+    this.syncAutoButton();
+    this.autoButton.addEventListener('click', () => this.togglePriceAutoFit());
     this.viewBar = element('div', 'mc-viewbar', this.main);
     this.viewBar.setAttribute('role', 'group');
     this.viewBar.setAttribute('aria-label', 'Chart view');
@@ -1347,6 +1353,12 @@ export class MeridianChart {
     return this.plotWidth > 0 && this.barList.length && Number.isFinite(time) ? this.timeScale.timeToX(time) : null;
   }
 
+  // The time at an x inside the plot box, extrapolated with the bar interval past the loaded bars;
+  // null with no bars.
+  xToTime(x: number): number | null {
+    return this.plotWidth > 0 && this.barList.length && Number.isFinite(x) ? this.timeScale.xToTime(x) : null;
+  }
+
   plotBox(): PlotBox {
     const pane = this.panes[0];
     return { left: this.railOffset(), top: pane.top, width: this.plotWidth, height: pane.height };
@@ -1879,6 +1891,14 @@ export class MeridianChart {
     return this.panes.find((pane) => y >= pane.top && y < pane.top + pane.height);
   }
 
+  // Which part of the canvas a point lands on. The time axis keeps the bottom-right corner under
+  // the price axis, so a wheel or click there resets or pans time rather than the last pane.
+  private regionAt(p: Pt): CanvasRegion {
+    if (p.y >= this.height - TIME_AXIS_HEIGHT) return 'time-axis';
+    if (p.x >= this.plotWidth) return 'price-axis';
+    return 'plot';
+  }
+
   private applyThemeVariables(): void {
     const variables: Record<string, string> = {
       ...meridianUiVariables(this.theme),
@@ -2096,12 +2116,13 @@ export class MeridianChart {
     this.isShiftDown = event.shiftKey;
     this.canvas.setPointerCapture(event.pointerId);
     this.removeTransient();
-    const timeAxisTop = this.height - TIME_AXIS_HEIGHT;
-    if (p.y >= timeAxisTop) {
+    const region = this.regionAt(p);
+    if (region === 'time-axis') {
+      // The corner under the price axis is not part of the plot's time axis.
       if (p.x < this.plotWidth) this.drag = { kind: 'time-axis', startX: p.x, spacing: this.timeScale.spacing };
       return;
     }
-    if (p.x >= this.plotWidth) {
+    if (region === 'price-axis') {
       const pane = this.paneAt(p.y);
       if (pane) this.drag = { kind: 'price-axis', pane, startY: p.y, span: pane.scale.max - pane.scale.min };
       return;
@@ -2345,8 +2366,9 @@ export class MeridianChart {
       this.invalidate();
       return;
     }
-    if (p.y >= this.height - TIME_AXIS_HEIGHT) { this.resetTimeScale(); return; }
-    if (p.x >= this.plotWidth) {
+    const region = this.regionAt(p);
+    if (region === 'time-axis') { this.resetTimeScale(); return; }
+    if (region === 'price-axis') {
       const pane = this.paneAt(p.y);
       if (pane) this.resetPriceScale(pane);
       return;
@@ -2368,9 +2390,10 @@ export class MeridianChart {
     const p = this.point(event);
     const pane = this.paneAt(p.y);
     let entries: MenuEntry[];
-    if (p.y >= this.height - TIME_AXIS_HEIGHT) {
+    const region = this.regionAt(p);
+    if (region === 'time-axis') {
       entries = [{ label: 'Reset time scale', icon: 'reset', action: () => this.resetTimeScale() }];
-    } else if (p.x >= this.plotWidth) {
+    } else if (region === 'price-axis') {
       entries = this.scaleMenu(pane ?? this.panes[0]);
     } else {
       const hit = pane === this.panes[0] && !this.tool ? this.hitDrawing(p) : null;
@@ -2618,27 +2641,40 @@ export class MeridianChart {
     this.invalidate();
   }
 
-  // Auto Fit Data: on, the price scale fits the visible bars on the next paint; off, the range is
-  // locked exactly where it is and only the user (dragging the axis) moves it. TradingView's
-  // checkbox in the price scale's context menu, its double-click and the "A" button all come here.
+  // Auto Fit Data: on, the pane fits the visible bars on the next paint; off, the range locks
+  // where it is and only the user (wheel over the axis, dragging it, or panning with the price
+  // scale manual) moves it. TradingView's checkbox in the price scale's context menu, a
+  // double-click on the axis and the "A" button all come here; the A button follows the main pane.
   private setPriceAutoFit(pane: Pane, isAutoFit: boolean): void {
     if (isAutoFit) pane.scale.reset();
     else pane.scale.isAuto = false;
+    this.syncAutoButton();
     this.invalidate();
+  }
+
+  private togglePriceAutoFit(pane = this.panes[0]): void {
+    this.setPriceAutoFit(pane, !pane.scale.isAuto);
   }
 
   private resetPriceScale(pane = this.panes[0]): void {
     this.setPriceAutoFit(pane, true);
   }
 
-  // TradingView's wheel, for the time axis only:
-  //  - a vertical step zooms the bar spacing by a tenth per notch (at most one notch per event)
-  //    around the bar under the pointer, so the spot being looked at stays put and the scroll
-  //    offset is carried by the right edge. Over the price axis there is no plot bar under the
-  //    pointer, so the step anchors at the right edge (the right offset stays put). Ctrl/Cmd do
-  //    not change the axis or swap it: the horizontal scale is the only thing the wheel zooms.
-  //  - the price scale is never zoomed from a wheel event. While Auto Fit Data is on, the next
-  //    paint fits it to the visible candles; while it is off, the manual range stays untouched.
+  private syncAutoButton(): void {
+    const isPriceAuto = this.panes[0].scale.isAuto;
+    this.autoButton.classList.toggle('is-active', isPriceAuto);
+    this.autoButton.setAttribute('aria-pressed', String(isPriceAuto));
+  }
+
+  // TradingView's wheel, axis by axis:
+  //  - over the plot or the time axis a vertical step zooms the bar spacing by a tenth per notch
+  //    (at most one notch per event) around the bar under the pointer, so the spot being looked
+  //    at stays put and the scroll offset is carried by the right edge. Ctrl/Cmd do not swap the
+  //    axis. While Auto Fit Data is on, the next paint fits the price scale to the visible
+  //    candles; while it is off, the manual price range stays untouched.
+  //  - over the price axis a vertical step zooms only that pane's price scale by about 3% per
+  //    notch, anchored at the price under the pointer so it keeps its pixel. It never changes
+  //    the bar spacing or scroll offset, and the manual zoom takes the scale off Auto Fit Data.
   //  - a horizontal step scrolls the plot 0.8px per unit. Off macOS Shift swaps the axes, so
   //    Shift+wheel scrolls horizontally. A gesture that is mostly one axis drops the other.
   private onWheel = (event: WheelEvent): void => {
@@ -2660,8 +2696,16 @@ export class MeridianChart {
     if (deltaY) {
       this.stopMotion();
       const p = this.point(event);
-      const anchorX = Math.max(0, Math.min(this.plotWidth, p.x));
-      this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX);
+      if (this.regionAt(p) === 'price-axis') {
+        // Same direction as TradingView's price scale: wheel down widens the range (zooms out),
+        // wheel up narrows it (zooms in), keeping the price under the pointer on the same row.
+        const pane = this.paneAt(p.y) ?? this.panes[0];
+        const notches = Math.max(-1, Math.min(1, deltaY));
+        pane.scale.zoomAt(SCALE_ZOOM_NOTCH ** notches, pane.scale.yToPrice(p.y));
+      } else {
+        const anchorX = Math.max(0, Math.min(this.plotWidth, p.x));
+        this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX);
+      }
     }
     if (deltaX) {
       this.stopMotion();
@@ -2781,8 +2825,9 @@ export class MeridianChart {
   private updateHoverCursor(p: Pt): void {
     if (this.tool) return;
     this.hovered = null;
-    if (p.y >= this.height - TIME_AXIS_HEIGHT) { this.canvas.style.cursor = 'ew-resize'; return; }
-    if (p.x >= this.plotWidth) { this.canvas.style.cursor = 'ns-resize'; return; }
+    const region = this.regionAt(p);
+    if (region === 'time-axis') { this.canvas.style.cursor = 'ew-resize'; return; }
+    if (region === 'price-axis') { this.canvas.style.cursor = 'ns-resize'; return; }
     // TradingView's hand over the price scale's "+" button, which floats a little off the scale.
     const button = this.scaleButtonAt(this.hover);
     if (button && Math.hypot(p.x - button.x, p.y - button.y) <= 14) { this.canvas.style.cursor = 'pointer'; return; }
@@ -3767,6 +3812,7 @@ export class MeridianChart {
   private render(): void {
     if (!this.isShown) return;
     this.syncViewBar();
+    this.syncAutoButton();
     const ctx = this.context;
     const colors = this.colors();
     const settings = this.chartSettings;
@@ -3785,9 +3831,6 @@ export class MeridianChart {
     let { from, to } = this.timeScale.visible();
     const hasBars = this.barList.length > 0;
     if (hasBars) this.fitScales(from, to);
-    const isPriceAuto = this.panes[0].scale.isAuto;
-    this.autoButton.classList.toggle('is-shown', !isPriceAuto);
-    this.autoButton.setAttribute('aria-pressed', String(!isPriceAuto));
     // While a view motion runs the scale moves every frame; re-measuring the axis then would resize
     // it frame to frame and the price scale would shake. The width settles once the motion ends.
     if (!this.motion) {

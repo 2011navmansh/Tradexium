@@ -8,12 +8,13 @@ The chart is a direct-manipulation surface. Everything on it can be grabbed, and
 | --- | --- |
 | Drag on the plot | Pan through time. With a manual price scale the drag also moves price. |
 | Release a drag at speed | The chart keeps gliding and slows down (see Motion, Inertia) |
-| Wheel | Zoom around the bar under the pointer. The factor is `exp(delta × 0.0022)` with delta clamped to 160 a step. |
+| Wheel over the plot or time axis | Zoom time around the bar under the pointer. With Auto Fit Data on, the price scale refits the visible candles. |
 | Shift + wheel, or a sideways wheel | Pan through time |
-| Drag the price axis | Stretch or squeeze the price scale. The scale becomes manual. |
-| Wheel over the price axis | Zoom the price scale around its middle |
+| Drag the price axis | Stretch or squeeze the price scale around its centre. The scale becomes manual. |
+| Wheel over the price axis | Zoom only the price scale, around the price under the pointer. The scale becomes manual. |
+| The "A" button at the foot of the price axis | Toggle Auto Fit Data on (lit) or off (dimmed) |
 | Drag the time axis | Stretch or squeeze the bars |
-| Double-click an axis | Reset that axis: the price scale back to automatic, the time scale back to its default zoom |
+| Double-click an axis | Reset that axis: the price scale back to Auto Fit Data around the visible candles, the time scale back to its default zoom |
 | Home or End | Back to the latest bar, default zoom, automatic price scale |
 | Drag a pane splitter | Resize an indicator pane |
 | Arrow left and right | Pan 3 bars, or 12 with Shift |

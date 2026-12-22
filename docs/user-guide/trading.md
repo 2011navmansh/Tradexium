@@ -70,8 +70,10 @@ baseline and Heikin Ashi charts are on the toolbar and in the **Charts** menu.
 
 Charts are drawn by Meridian, Tradexium's own chart engine. Drag the chart to scroll; scrolling back
 loads older history. The mouse wheel zooms as TradingView does: a little per notch, keeping the latest
-bar in place (hold Ctrl to zoom around the pointer), down to two bars across the chart. Drag the price
-axis to rescale it (double-click it to return to automatic scaling), drag the time axis to change the
+bar in place (hold Ctrl to zoom around the pointer), down to two bars across the chart. Over the
+price axis the wheel zooms only the price scale, around the price under the pointer. Drag the price
+axis to rescale it (double-click it to return to automatic scaling); the "A" button at the foot of
+the axis lights while automatic scaling fits the visible bars and a click toggles it. Drag the time axis to change the
 bar spacing (left spreads the bars, right squeezes them), and drag the boundary between panes to resize
 them. Type a letter on a chart to search for a symbol to show on it. The ask price line (above the market),
 the bid price line (where the latest candle is) with the bar countdown and each study's

@@ -79,6 +79,19 @@ export class PriceScale {
     this.isAuto = false;
   }
 
+  // Zooms around a price already on the scale: a factor above 1 widens the range (zooms out), one
+  // below 1 narrows it (zooms in), and `anchorPrice` stays at the same height. Moving the range by
+  // hand takes the scale off Auto Fit Data.
+  zoomAt(factor: number, anchorPrice: number): void {
+    if (!(factor > 0) || !Number.isFinite(factor) || !Number.isFinite(anchorPrice)) return;
+    const span = this.max - this.min;
+    if (!(span > 0)) return;
+    const anchor = this.toScale(anchorPrice);
+    this.min = anchor - (anchor - this.min) * factor;
+    this.max = anchor + (this.max - anchor) * factor;
+    this.isAuto = false;
+  }
+
   shift(dy: number): void {
     const delta = dy / this.height * (this.max - this.min) * (this.isInverted ? -1 : 1);
     this.min += delta;

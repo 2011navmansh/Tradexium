@@ -1,8 +1,10 @@
-// Interaction checks for the price scale's "+" badge, the wheel zoom and Auto Fit Data, driven
-// through a jsdom document: the badge paints in the theme surface with a ring-plus, pressing it
-// opens the five-action menu, "Draw horizontal line" commits a real drawing, the wheel only ever
-// zooms the time axis around the pointer, and Auto Fit Data fits the visible candles or, when
-// unchecked from the scale menu, keeps the manual price range through zoom and pan.
+// Interaction checks for the price scale's "+" badge, the wheel zoom, the A button and Auto Fit
+// Data, driven through a jsdom document: the badge paints in the theme surface with a ring-plus,
+// pressing it opens the five-action menu, "Draw horizontal line" commits a real drawing, the
+// wheel zooms time over the plot and only the price scale over the price axis (around the price
+// under the pointer, taking the scale off Auto Fit Data), the A button toggles Auto Fit Data, and
+// Auto Fit Data fits the visible candles or, when off, keeps the manual price range through zoom
+// and pan.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
@@ -78,7 +80,7 @@ function setup() {
   return { window, dom };
 }
 
-test('the price scale badge opens its menu, draws a horizontal line, and the wheel zooms only the time axis', async () => {
+test('the price scale badge opens its menu, draws a horizontal line, the price axis zooms vertically and the plot zooms time', async () => {
   const { window, dom } = setup();
   const actions: [string, number][] = [];
   const provider = {
@@ -105,8 +107,8 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     await wait(120);
     const chart_ = chart as unknown as Record<string, never> as {
       barList: unknown[]; plotWidth: number; hover: { x: number; y: number } | null; motion: string | null;
-      timeScale: { spacing: number; rightEdge: number; lastIndex: number; rightMarginBars: number; xToIndex: (x: number) => number };
-      panes: { scale: { min: number; max: number; isAuto: boolean; stretch: (factor: number) => void } }[];
+      timeScale: { spacing: number; rightEdge: number; lastIndex: number; rightMarginBars: number; xToIndex: (x: number) => number; visible: () => { from: number; to: number } };
+      panes: { scale: { min: number; max: number; isAuto: boolean; margins: { top: number; bottom: number }; priceToY: (price: number) => number; yToPrice: (y: number) => number } }[];
       scaleButtonAt: (hover: { x: number; y: number } | null) => { x: number; y: number } | null;
     };
     assert.ok(chart_.barList.length > 0, 'the provider bars loaded');
@@ -160,38 +162,68 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     Array.from(menuAgain.querySelectorAll('.mc-item')).find((item) => (item.textContent ?? '').includes('Add alert'))!.click();
     assert.ok(actions.some(([action, price]) => action === 'alert' && typeof price === 'number'), 'the host hears of the alert');
 
-    // The wheel only ever zooms the time scale, wherever it is turned. Over the price axis there
-    // is no plot bar under the pointer, so a notch anchors at the right edge and keeps the right
-    // offset put; the price scale never leaves Auto Fit Data from a wheel event.
+    // The A button at the foot of the price axis shows Auto Fit Data in force: lit while the
+    // price scale fits the visible candles, dimmed once the user takes the scale in hand.
     const scale = chart_.panes[0].scale;
     const ts = chart_.timeScale;
+    const autoButton = host.querySelector<HTMLElement>('.mc-auto-button')!;
     const anchorX = chart_.plotWidth / 2;
+    const fittedSpan = () => {
+      const { from, to } = ts.visible();
+      const bars = chart_.barList as { low: number; high: number }[];
+      let low = Infinity;
+      let high = -Infinity;
+      for (let index = from; index <= to; index++) {
+        low = Math.min(low, bars[index].low);
+        high = Math.max(high, bars[index].high);
+      }
+      return (high - low) / (1 - scale.margins.top - scale.margins.bottom);
+    };
+    assert.ok(autoButton.classList.contains('is-active'), 'the A button is lit while Auto Fit Data is on');
+    assert.equal(autoButton.getAttribute('aria-pressed'), 'true');
+
+    // The wheel over the price axis zooms the PRICE scale only: a notch up narrows the range by
+    // 3% around the price under the pointer, which keeps its row; the bar spacing and scroll
+    // offset stay put, and the scale leaves Auto Fit Data.
     const spacingBefore = ts.spacing;
-    const rightOffsetBefore = ts.rightEdge - ts.lastIndex;
-    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: -100, deltaMode: 0 }));
+    const edgeBefore = ts.rightEdge;
+    const spanAuto = scale.max - scale.min;
+    const pivotY = 250;
+    const pivotPrice = scale.yToPrice(pivotY);
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: pivotY, deltaY: -100, deltaMode: 0 }));
     await wait(60);
-    assert.ok(Math.abs(ts.spacing / spacingBefore - 1.1) < 1e-9, 'wheel over the price axis zooms the time axis by a tenth');
-    assert.ok(Math.abs((ts.rightEdge - ts.lastIndex) - rightOffsetBefore) < 1e-9, 'the right offset stays put');
-    assert.equal(scale.isAuto, true, 'wheel over the price axis never takes the price scale off Auto Fit Data');
+    assert.equal(scale.isAuto, false, 'wheel over the price axis takes the scale off Auto Fit Data');
+    assert.ok(Math.abs((scale.max - scale.min) / spanAuto - 1 / 1.03) < 1e-9, 'a notch up narrows the price range by 3%');
+    assert.ok(Math.abs(scale.priceToY(pivotPrice) - pivotY) < 1e-6, 'the price under the pointer keeps its row');
+    assert.equal(ts.spacing, spacingBefore, 'wheel over the price axis never changes the bar spacing');
+    assert.equal(ts.rightEdge, edgeBefore, 'wheel over the price axis never scrolls the plot');
+    assert.equal(autoButton.classList.contains('is-active'), false, 'the A button dims once the price scale is manual');
+    assert.equal(autoButton.getAttribute('aria-pressed'), 'false');
 
-    // Handing the price scale to the user (as dragging its axis does) locks it: the wheel over the
-    // plot and the wheel over the price axis both leave the manual range exactly where it is.
-    scale.stretch(2);
-    assert.equal(scale.isAuto, false, 'a manual stretch leaves Auto Fit Data');
+    // Wheel down over the price axis widens the manual range back around the pointer's price.
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: pivotY, deltaY: 100, deltaMode: 0 }));
+    await wait(60);
+    assert.ok(Math.abs((scale.max - scale.min) - spanAuto) < 1e-9, 'wheel down over the price axis widens the range by 3%');
+    assert.ok(Math.abs(scale.priceToY(pivotPrice) - pivotY) < 1e-6, 'the anchor price still keeps its row zooming out');
+    assert.equal(ts.spacing, spacingBefore, 'zooming the price out never changes the bar spacing');
+    assert.equal(scale.isAuto, false, 'zooming the price axis by wheel stays manual');
+
+    // Clicking the A button toggles Auto Fit Data: on fits the visible candles again, off locks
+    // the fitted range as the manual range.
+    autoButton.click();
+    await wait(60);
+    assert.equal(scale.isAuto, true, 'clicking A turns Auto Fit Data back on');
+    assert.ok(autoButton.classList.contains('is-active'), 'the A button lights for Auto Fit Data');
+    assert.ok(Math.abs((scale.max - scale.min) - fittedSpan()) < 1e-9, 'Auto Fit Data fits the visible candles again');
+    autoButton.click();
+    await wait(60);
+    assert.equal(scale.isAuto, false, 'clicking A again turns Auto Fit Data off');
+    assert.equal(autoButton.classList.contains('is-active'), false, 'the A button dims again');
     const manualSpan = scale.max - scale.min;
-    const spacingManual = ts.spacing;
-    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: -100, deltaMode: 0 }));
-    await wait(60);
-    assert.ok(Math.abs(ts.spacing / spacingManual - 1.1) < 1e-9, 'a notch over the price axis zooms the time axis');
-    assert.ok(Math.abs((scale.max - scale.min) - manualSpan) < 1e-9, 'the wheel over the price axis leaves the manual price range intact');
-    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: 100, deltaMode: 0 }));
-    await wait(60);
-    assert.ok(Math.abs((scale.max - scale.min) - manualSpan) < 1e-9, 'wheel down over the price axis leaves the manual price range intact');
-    assert.ok(Math.abs(ts.spacing / spacingManual - 1) < 1e-9, 'wheel down over the price axis widens the bar spacing back');
 
-    // Over the plot the wheel anchors at the bar under the pointer: that bar stays at the same
-    // pixel, so the right edge absorbs the zoom instead of the scroll offset jumping, and the
-    // manual price range is again untouched.
+    // While Auto Fit Data is off, zooming time over the plot anchors at the bar under the pointer:
+    // that bar stays at the same pixel, the right edge absorbs the zoom, and the manual price
+    // range is untouched.
     const indexAtPointer = ts.xToIndex(anchorX);
     const edgeAtPointer = ts.rightEdge;
     const spacingAtPointer = ts.spacing;
@@ -225,10 +257,13 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     assert.equal(ts.spacing, spacingX, 'a horizontal wheel leaves the zoom alone');
     assert.ok(ts.rightEdge > edgeX, 'a horizontal wheel scrolls the plot');
 
-    // Double-click on the price axis returns it to Auto (fitting the data again).
+    // Double-click on the price axis returns it to Auto Fit Data, fitting the bars visible now;
+    // the A button lights up again.
     canvas.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250 }));
     await wait(60);
-    assert.equal(scale.isAuto, true, 'a double-click on the price axis returns the scale to Auto');
+    assert.equal(scale.isAuto, true, 'a double-click on the price axis returns the scale to Auto Fit Data');
+    assert.ok(Math.abs((scale.max - scale.min) - fittedSpan()) < 1e-9, 'the double-click refits the price scale to the visible candles');
+    assert.ok(autoButton.classList.contains('is-active'), 'the A button lights after the double-click reset');
 
     // Double-click on the time axis resets the bar spacing and returns to the latest bar.
     ts.spacing = 20;
@@ -344,8 +379,8 @@ test('Auto Fit Data fits only the visible candles and locking it keeps the manua
     assert.equal(scale.isAuto, true, 'checking Auto Fit Data turns it back on');
     assertFittedToVisible('after turning Auto Fit Data back on');
 
-    // While it is on, a wheel zoom refits the price scale to the newly visible bars in the same
-    // frame; the vertical axis is never zoomed directly by the wheel.
+    // While it is on, a wheel zoom over the plot refits the price scale to the newly visible bars
+    // in the same frame; the plot wheel never touches the price axis directly.
     const spanBefore = scale.max - scale.min;
     wheel(chart_.plotWidth / 2, -100);
     await wait(60);

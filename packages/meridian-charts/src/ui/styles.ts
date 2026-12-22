@@ -47,9 +47,9 @@ const css = `
 
 .mc-settings-button { position: absolute; right: 0; bottom: 0; z-index: 3; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--mc-radius-control); background: transparent; color: var(--mc-icon); cursor: pointer; box-shadow: none; min-height: 0; }
 .mc-settings-button:hover { background: var(--mc-card-hi); color: var(--mc-text); }
-.mc-auto-button { position: absolute; right: 0; bottom: 28px; z-index: 3; width: 28px; height: 22px; display: none; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--mc-radius-control); background: transparent; color: var(--mc-muted); cursor: pointer; box-shadow: none; min-height: 0; font: inherit; font-size: 11px; font-weight: 700; line-height: 1; }
-.mc-auto-button.is-shown { display: flex; }
+.mc-auto-button { position: absolute; right: 0; bottom: 28px; z-index: 3; width: 28px; height: 22px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: var(--mc-radius-control); background: transparent; color: var(--mc-muted); cursor: pointer; box-shadow: none; min-height: 0; font: inherit; font-size: 11px; font-weight: 700; line-height: 1; }
 .mc-auto-button:hover { background: var(--mc-card-hi); color: var(--mc-text); }
+.mc-auto-button.is-active { background: var(--mc-card-hi); color: var(--mc-accent-ink); }
 .mc-viewbar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 1px; height: 30px; padding: 0 3px; border-radius: 15px; background: var(--mc-menu); box-shadow: var(--mc-menu-shadow); backdrop-filter: var(--mc-glass-filter, none); opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity 0.2s ease-out, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .mc-root:hover .mc-viewbar, .mc-viewbar:focus-within, .mc-viewbar.is-away { opacity: 1; transform: none; pointer-events: auto; }
 .mc-viewbar.is-narrow:not(.is-away) { opacity: 0; pointer-events: none; }
