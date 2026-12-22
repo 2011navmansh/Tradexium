@@ -23,9 +23,9 @@ export interface OverlayLine {
   // A stop-loss or take-profit level of a live trade: always on show, sweeping in with the trade's
   // own animation when it first appears.
   isLevel?: boolean;
-  // Where the label sits from the line's right edge; the draft lines use it to stay on the
-  // latest candle while the chart pans horizontally.
-  labelRight?: number;
+  // Draws the pill centred in the plot instead of pinned to the right edge; the order window's
+  // draft uses it so the pill sits in the middle of the chart, never far left.
+  isLabelCentered?: boolean;
   moneyAt?: (price: number) => number;
   ghosts?: { kind: 'sl' | 'tp'; line: OverlayLine }[];
   onClose?: () => void;
@@ -84,7 +84,12 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
       title={line.title}
     >
       <span className="overlay-rule" />
-      <span className="overlay-label" style={{ transform: labelOffset ? `translateY(${labelOffset}px)` : undefined, right: line.labelRight ?? undefined }}>
+      <span
+        className="overlay-label"
+        style={line.isLabelCentered
+          ? { left: '50%', right: 'auto', transform: `translateX(-50%)${labelOffset ? ` translateY(${labelOffset}px)` : ''}` }
+          : { transform: labelOffset ? `translateY(${labelOffset}px)` : undefined }}
+      >
         <span className="overlay-chip">
           {side && <b className={`overlay-side is-${side}`}>{side === 'buy' ? 'Buy' : 'Sell'}</b>}
           <svg className="overlay-grip" viewBox="0 0 8 12" aria-hidden="true">
@@ -125,14 +130,12 @@ export interface LineGeometry {
   left: number;
   width: number;
   height: number;
-  // The x of the newest bar, so overlays can sit on it and follow a horizontal pan.
-  lastX: number | null;
 }
 
 // Price-to-pixel mapping changes with every scroll, zoom and autoscale, which the chart does not
 // announce, so the lines' positions are re-read each frame.
 export function useLineGeometry(controller: MeridianChart | null, linesRef: RefObject<readonly OverlayLine[]>): LineGeometry {
-  const [geometry, setGeometry] = useState<LineGeometry>({ ys: {}, left: 0, width: 0, height: 0, lastX: null });
+  const [geometry, setGeometry] = useState<LineGeometry>({ ys: {}, left: 0, width: 0, height: 0 });
   useEffect(() => {
     if (!controller) return;
     let frame = 0;
@@ -141,10 +144,8 @@ export function useLineGeometry(controller: MeridianChart | null, linesRef: RefO
       const box = controller.plotBox();
       const ys: Record<string, number | null> = {};
       for (const line of linesRef.current ?? []) ys[line.id] = controller.priceToY(line.price);
-      const bars = controller.bars();
-      const lastX = bars.length ? controller.timeToX(bars[bars.length - 1].time) : null;
-      const key = JSON.stringify([ys, box, lastX]);
-      if (key !== last) { last = key; setGeometry({ ys, left: box.left, width: box.width, height: box.height, lastX }); }
+      const key = JSON.stringify([ys, box]);
+      if (key !== last) { last = key; setGeometry({ ys, left: box.left, width: box.width, height: box.height }); }
       frame = requestAnimationFrame(update);
     };
     frame = requestAnimationFrame(update);
