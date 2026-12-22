@@ -120,8 +120,8 @@
 /* The chart's own furniture in the left column starts after what floats over the chart's left
    edge: the side panel (a single chart runs under it) and the drawing rail. */
 .chart-cell.is-left .mc-legend {
-  left: calc(8px + var(--under) + var(--rail-inset, 0px));
-  max-width: calc(100% - 90px - var(--under) - var(--rail-inset, 0px));
+  left: calc(8px + var(--under) + var(--rail-inset, 0px) + var(--rail-shift, 0px));
+  max-width: calc(100% - 90px - var(--under) - var(--rail-inset, 0px) - var(--rail-shift, 0px));
 }
 
 .chart-cell.is-left .one-click,
@@ -702,8 +702,10 @@
 .chart-body.has-rail { --rail-inset: 46px; }
 
 /* With the side panel hidden the rail steps right, so a small gap stays between the window edge,
-   the strip that brings the panel back and the rail. */
+   the strip that brings the panel back and the rail. The legend and other chart furniture that
+   clears the rail move with it, or the indicator rows sit hidden under the rail. */
 .app[data-left="none"] .drawing-rail { left: calc(var(--panel-inset) + 23px); }
+.app[data-left="none"] .chart-body.has-rail { --rail-shift: calc(var(--panel-inset) + 19px); }
 
 .stage-notices {
   position: absolute;

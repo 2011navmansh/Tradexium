@@ -359,7 +359,7 @@
 }
 
 [data-glass="solid"] .planner-panel { background: var(--solid); backdrop-filter: none; }
-.chart-cell.is-left .planner-panel { left: calc(8px + var(--under) + var(--rail-inset, 0px)); max-width: calc(100% - 16px - var(--under) - var(--rail-inset, 0px)); }
+.chart-cell.is-left .planner-panel { left: calc(8px + var(--under) + var(--rail-inset, 0px) + var(--rail-shift, 0px)); max-width: calc(100% - 16px - var(--under) - var(--rail-inset, 0px) - var(--rail-shift, 0px)); }
 .planner-panel > header { display: flex; align-items: baseline; gap: var(--space-8); }
 .planner-panel > header > strong { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .planner-panel > header > span { font-size: 12px; color: var(--label2); white-space: nowrap; }
