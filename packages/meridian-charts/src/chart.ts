@@ -1,6 +1,6 @@
 import { formatCountdown, formatCrosshairTime, formatDuration, formatPrice, formatValue, precisionOf } from './core/format';
 import { PriceScale, type ScaleMode } from './core/price-scale';
-import { DEFAULT_TIME_SPACING, TimeScale } from './core/time-scale';
+import { TimeScale } from './core/time-scale';
 import { timeTicks } from './core/time-ticks';
 import { barEnd, mergeDetail, nextReplayTime as replayTimeAfter, replayOpening, revealReplay } from './core/replay';
 import { isTimeframe, timeframeMs, timeUnits } from './core/timeframes';
@@ -960,10 +960,11 @@ export class MeridianChart {
     this.setSettings({ scaleMode: mode });
   }
 
-  // Back to the latest bars with every scale fitting its data.
+  // Back to the latest bars in the default view (DEFAULT_VISIBLE_BARS across the plot), with
+  // every scale fitting its data.
   resetView(): void {
     this.stopMotion();
-    this.timeScale.spacing = DEFAULT_TIME_SPACING;
+    this.timeScale.resetSpacing();
     this.scrollToEnd();
   }
 
@@ -2688,7 +2689,7 @@ export class MeridianChart {
     this.requestedView = null;
     this.stopMotion();
     this.wheel = { x: 0, y: 0, time: 0 };
-    this.timeScale.spacing = DEFAULT_TIME_SPACING;
+    this.timeScale.resetSpacing();
     this.timeScale.scrollToEnd();
     this.isAutoZoomHeld = false;
     this.recalculateVisiblePriceRange();
@@ -3850,11 +3851,14 @@ export class MeridianChart {
     this.fitScales(from, to);
   }
 
-  // Auto Fit Data. Only panes in auto mode are measured and fitted, using the candles (and the
-  // active indicator plots) whose bars are visible in [from, to]; a pane taken off Auto Fit Data is
-  // skipped completely, so zooming, panning, resizing or streaming quotes never move its range.
-  // The price pane of a proportional zoom (`isAutoZoomHeld`) is skipped too: its range was already
-  // scaled by the spacing change and refitting it would break the candle ratio.
+  // Auto Fit Data. Only panes in auto mode are measured and fitted, using the candles (or the
+  // indicator plots of an indicator pane) whose bars are visible in [from, to]; a pane taken off
+  // Auto Fit Data is skipped completely, so zooming, panning, resizing or streaming quotes never
+  // move its range. Overlay indicator plots on the price pane do NOT take part: an out-of-range
+  // plot such as 52-week high/low or a session level would stretch the price axis far past the
+  // candles and squash them into a flat strip. The price pane of a proportional zoom
+  // (`isAutoZoomHeld`) is skipped too: its range was already scaled by the spacing change and
+  // refitting it would break the candle ratio.
   private fitScales(from: number, to: number): void {
     const price = this.panes[0];
     const ranges = new Map<string, [number, number]>();
@@ -3867,10 +3871,7 @@ export class MeridianChart {
     for (const study of this.studies) {
       if (!study.isVisible || !study.output) continue;
       const pane = this.panes.find((candidate) => candidate.id === study.paneId);
-      if (!pane || !pane.scale.isAuto) continue;
-      // Same guard for overlay studies on the price pane: their range must not refit over a
-      // proportional zoom.
-      if (pane === price && this.isAutoZoomHeld) continue;
+      if (!pane || pane === price || !pane.scale.isAuto) continue;
       const range = ranges.get(study.paneId) ?? [Infinity, -Infinity];
       for (const plot of shownPlots(study.output)) {
         const offset = plot.offset ?? 0;
@@ -3882,11 +3883,11 @@ export class MeridianChart {
         }
         if (plot.kind === 'histogram' || plot.kind === 'columns') { range[0] = Math.min(range[0], 0); range[1] = Math.max(range[1], 0); }
       }
-      if (study.paneId !== 'price') {
-        for (const level of study.output.levels ?? []) { range[0] = Math.min(range[0], level.price); range[1] = Math.max(range[1], level.price); }
-        // A pane of objects alone (boxes, lines) still needs a scale.
-        for (const price of objectPrices(study.output, from, to)) { range[0] = Math.min(range[0], price); range[1] = Math.max(range[1], price); }
-      }
+      // Every remaining study is on its own indicator pane, so levels and objects alone still
+      // need a scale.
+      for (const level of study.output.levels ?? []) { range[0] = Math.min(range[0], level.price); range[1] = Math.max(range[1], level.price); }
+      // A pane of objects alone (boxes, lines) still needs a scale.
+      for (const price of objectPrices(study.output, from, to)) { range[0] = Math.min(range[0], price); range[1] = Math.max(range[1], price); }
       ranges.set(study.paneId, range);
     }
     for (const pane of this.panes) {

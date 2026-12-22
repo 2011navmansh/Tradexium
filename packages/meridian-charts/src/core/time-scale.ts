@@ -3,8 +3,14 @@ import { timeUnits } from './timeframes';
 // Horizontal geometry. Bars are placed by index ("logical" position), so market closures leave
 // no gaps; times outside the loaded bars are extrapolated with the bar interval.
 
-// The horizontal spacing a fresh chart or "Reset chart view" starts at: TradingView's default
-// bar spacing is 6px on every viewport, 8px reads a little easier on the desktop pane.
+// The default view a fresh chart, "Reset chart view" and a reset of the time axis open on: this
+// many bars across the plot, whatever the pane width or timeframe. TradingView's default is a
+// fixed 6px bar gap, which on a wide desktop pane squeezes in over two hundred bars and reads as
+// a thin strip; a fixed bar count keeps the candles as wide relative to the pane, like a chart
+// zoomed in to a comfortable swing count.
+export const DEFAULT_VISIBLE_BARS = 80;
+
+// Bar spacing before the plot has a width to divide across the default bars.
 export const DEFAULT_TIME_SPACING = 8;
 
 // TradingView never zooms past two bars across the plot, and keeps at least two bars on screen
@@ -13,14 +19,49 @@ export const DEFAULT_TIME_SPACING = 8;
 export const MIN_VISIBLE_BARS = 2;
 
 export class TimeScale {
-  spacing = DEFAULT_TIME_SPACING;
   // Logical index at the right edge of the plot.
   rightEdge = 0;
-  width = 0;
   interval = 60_000;
   private times: number[] = [];
+  private _width = 0;
+  private _spacing = DEFAULT_TIME_SPACING;
+  // While true the spacing follows the default view's bar count for the current width, so a pane
+  // resize keeps that count; any explicit spacing, zoom step or fit turns it off until the next
+  // reset.
+  private isDefaultSpacing = true;
   readonly minSpacing = 0.5;
   rightMarginBars = 10;
+
+  get width(): number {
+    return this._width;
+  }
+
+  set width(value: number) {
+    this._width = value;
+    if (this.isDefaultSpacing) this.applyDefaultSpacing();
+  }
+
+  get spacing(): number {
+    return this._spacing;
+  }
+
+  set spacing(value: number) {
+    this._spacing = value;
+    this.isDefaultSpacing = false;
+  }
+
+  // Returns the bar spacing to the default view across the current plot width. The chart pairs
+  // this with `scrollToEnd` for its reset commands.
+  resetSpacing(): void {
+    this.isDefaultSpacing = true;
+    this.applyDefaultSpacing();
+  }
+
+  private applyDefaultSpacing(): void {
+    this._spacing = this._width > 0
+      ? Math.max(this.minSpacing, Math.min(this.maxSpacing, this._width / DEFAULT_VISIBLE_BARS))
+      : DEFAULT_TIME_SPACING;
+  }
 
   // As TradingView: zoomed in until two bars fill the plot.
   get maxSpacing(): number {

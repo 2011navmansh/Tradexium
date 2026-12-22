@@ -9,6 +9,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- **Reset chart view starts at a comfortable 80-bar view on every timeframe, and overlay indicators
+  no longer squash the candles.** **Reset Chart View** (Alt+R), **Reset time scale**, a new symbol
+  or timeframe, and every reset now open with 80 bars across the plot whatever the pane width or
+  timeframe, instead of a fixed 8px gap that squeezed over 220 thin candles into a wide pane; a
+  pane resize keeps that default bar count until the user zooms or pans. Auto Fit Data fits the
+  visible candles only, so a far-off overlay study such as 52 Week High/Low or an indicator line
+  drawn outside the current range no longer stretches the price axis into a flat strip while the
+  candles sit at the bottom.
 - **The price scale's "+" menu places its order at the clicked price.** Sell, Buy and Add order
   open the ticket pending at that price — a limit or a stop, whichever side of the market allows —
   instead of a market order, and the menu names the type it will use. Asking again while the
@@ -21,8 +29,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   narrows it, the bar spacing and scroll offset stay put, and the scale becomes manual. Ctrl/Cmd
   do not swap the axes. With **Auto Fit Data** checked (its checkbox in the price scale's
   right-click menu, the "A" button at the foot of the axis, or a double-click on the axis), the
-  price scale fits the lowest low and highest high of the candles and active indicator plots whose
-  slots touch the view, plus the configured top and bottom margins. Zooming time while it is on is
+  price scale fits the lowest low and highest high of the candles whose slots touch the view,
+  plus the configured top and bottom margins; overlay indicator plots above or below the candles
+  do not stretch the range and squash the candles. Zooming time while it is on is
   proportional, as in TradingView: the price range scales by the inverse of the bar-spacing change
   around the price under the pointer, so candles grow wider and taller by the same ratio and keep
   their shape, and the "A" button stays lit. Panning, resetting or loading new data refits the

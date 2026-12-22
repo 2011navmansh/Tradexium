@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { MeridianChart } from './chart';
-import { DEFAULT_TIME_SPACING } from './core/time-scale';
+import { DEFAULT_VISIBLE_BARS } from './core/time-scale';
 import { meridianDark } from './themes';
 
 // A recording 2d context: every method call and property set lands in `ops`, so a test can ask
@@ -269,7 +269,7 @@ test('the price scale badge opens its menu, draws a horizontal line, the price a
     ts.spacing = 20;
     canvas.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 300, clientY: 480 }));
     await wait(30);
-    assert.equal(ts.spacing, DEFAULT_TIME_SPACING, 'a double-click on the time axis resets the bar spacing');
+    assert.equal(ts.spacing, chart_.plotWidth / DEFAULT_VISIBLE_BARS, 'a double-click on the time axis resets the bar spacing to the default view');
     assert.equal(ts.rightEdge, ts.lastIndex + ts.rightMarginBars, 'the time axis reset returns to the latest bar');
 
   } finally {
@@ -586,10 +586,12 @@ test('a symbol or timeframe change sends the price scale back to auto-fit', asyn
   try {
     await wait(120);
     const chart_ = chart as unknown as Record<string, never> as {
+      plotWidth: number;
       timeScale: { spacing: number };
       panes: { scale: { isAuto: boolean; stretch: (factor: number) => void } }[];
     };
     const scale = chart_.panes[0].scale;
+    const plotWidth = chart_.plotWidth;
 
     // A manual drag takes the scale out of auto mode.
     scale.stretch(2);
@@ -599,7 +601,7 @@ test('a symbol or timeframe change sends the price scale back to auto-fit', asyn
     chart_.timeScale.spacing = 14;
     await chart.setMarket('TEST', '4h');
     assert.equal(scale.isAuto, true, 'a timeframe change returns the price scale to auto-fit');
-    assert.equal(chart_.timeScale.spacing, DEFAULT_TIME_SPACING, 'the time axis returns to its default spacing');
+    assert.equal(chart_.timeScale.spacing, plotWidth / DEFAULT_VISIBLE_BARS, 'the timeframe change returns the time axis to its default spacing');
 
     // A symbol change does the same, even when the timeframe stays put.
     scale.stretch(1.5);

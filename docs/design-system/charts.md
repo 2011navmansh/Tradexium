@@ -14,7 +14,7 @@ The chart is a direct-manipulation surface. Everything on it can be grabbed, and
 | Wheel over the price axis | Zoom only the price scale, around the price under the pointer. The scale becomes manual. |
 | The "A" button at the foot of the price axis | Toggle Auto Fit Data on (lit) or off (dimmed) |
 | Drag the time axis | Stretch or squeeze the bars |
-| Double-click an axis | Reset that axis: the price scale back to Auto Fit Data around the visible candles, the time scale back to its default zoom |
+| Double-click an axis | Reset that axis: the price scale back to Auto Fit Data around the visible candles, the time scale back to its default zoom (the default view opens with 80 bars across the plot, on every timeframe and pane width) |
 | Home or End | Back to the latest bar, default zoom, automatic price scale |
 | Drag a pane splitter | Resize an indicator pane |
 | Arrow left and right | Pan 3 bars, or 12 with Shift |
@@ -27,7 +27,7 @@ Rules:
 - Zoom keeps the bar under the pointer where it is.
 - The view cannot be panned so far that fewer than 30% of the visible bars are data.
 - A view pinned to the latest bar stays pinned as bars arrive. Panning unpins it.
-- An automatic price scale fits the visible bars and any line marked as "keep in view" (open orders, a plan).
+- An automatic price scale fits the visible bars and any line marked as "keep in view" (open orders, a plan). Overlay indicator plots outside the visible candles' high/low do not stretch it.
 
 ## Hit testing
 

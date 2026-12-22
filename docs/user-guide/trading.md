@@ -72,7 +72,10 @@ Charts are drawn by Meridian, Tradexium's own chart engine. Drag the chart to sc
 loads older history. The mouse wheel zooms as TradingView does: a little per notch around the bar
 under the pointer, down to two bars across the chart. With Auto Fit Data on, the same zoom scales
 the price range by the same ratio around the price under the pointer, so candles grow wider and
-taller together; panning refits the price scale to the visible bars. Over the
+taller together; panning refits the price scale to the visible bars. The price scale's automatic fit
+uses the visible candles, not indicator plots that sit outside them. **Reset Chart View** (Alt+R),
+**Reset time scale** and a double-click on the time axis return to the default view of 80 bars
+across the plot on every timeframe, and a new symbol or timeframe opens the same way. Over the
 price axis the wheel zooms only the price scale, around the price under the pointer, and hands the
 scale to manual control. Drag the price
 axis to rescale it (double-click it to return to automatic scaling); the "A" button at the foot of
