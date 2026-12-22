@@ -699,7 +699,7 @@
 }
 
 [data-glass="solid"] .drawing-rail { background: var(--solid); backdrop-filter: none; }
-.chart-body.has-rail { --rail-inset: 46px; }
+.chart-body.has-rail { --rail-inset: 58px; }
 
 /* With the side panel hidden the rail steps right, so a small gap stays between the window edge,
    the strip that brings the panel back and the rail. The legend and other chart furniture that

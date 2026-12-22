@@ -403,7 +403,7 @@
 /* On the web the flyout arrow sits beside its button instead of over its edge, so every button
    keeps a whole 30px target; the button itself also opens the menu (hold, right-click, right arrow). */
 .platform-web .drawing-rail { width: 48px; }
-.platform-web .chart-body.has-rail { --rail-inset: 56px; }
+.platform-web .chart-body.has-rail { --rail-inset: 68px; }
 .platform-web .drawing-rail .mc-rail { width: 48px; align-items: flex-start; padding-left: 4px; }
 .platform-web .drawing-rail .mc-arrow { right: -13px; }
 .platform-web .drawing-rail .mc-rail-sep { margin-left: 5px; }
