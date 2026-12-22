@@ -44,6 +44,13 @@ test('a saved single grid colour colours both grids, and a hidden OHLC readout k
   assert.equal(restoreSettings({ ...defaultSettings, gridColor: '#334455', verticalGridColor: null }).horizontalGridColor, null);
 });
 
+test('borders are on by default, and a saved choice to hide them is kept', () => {
+  assert.equal(defaultSettings.isBorderVisible, true);
+  assert.equal(formOf(defaultSettings).isBorderVisible, true);
+  assert.equal(restoreSettings({}).isBorderVisible, true);
+  assert.equal(restoreSettings({ isBorderVisible: false }).isBorderVisible, false);
+});
+
 test('widths, font size and margins keep to their ranges', () => {
   const restored = restoreSettings({ crosshairWidth: 0, askPriceLineWidth: 0, bidPriceLineWidth: 9, scaleFontSize: 40, topMarginPercent: -5, bottomMarginPercent: 80, verticalGridStyle: 'wavy', horizontalGridStyle: 'dotted' });
   assert.deepEqual(

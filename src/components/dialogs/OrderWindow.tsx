@@ -112,11 +112,14 @@ export function OrderWindow({ symbol, volume, price, type }: OrderWindowProps) {
   const contract = terms.contractSize > 0 ? terms.contractSize : 100;
 
   // The window opens from a chart's menu or F9 with whatever the caller knew; the draft starts
-  // there and then belongs to the window and the chart's preview lines together.
-  const seeded = useRef(false);
+  // there and then belongs to the window and the chart's preview lines together. Another request
+  // while the window is open (a different price on the scale's "+" menu, say) starts it afresh.
+  const seeded = useRef<{ symbol: string; volume?: number; price?: number; type?: OrderTypeKey } | null>(null);
   useEffect(() => {
-    if (seeded.current) return;
-    seeded.current = true;
+    const last = seeded.current;
+    if (last && last.symbol === symbol && last.volume === volume && last.price === price && last.type === type) return;
+    seeded.current = { symbol, volume, price, type };
+    setResult(null);
     const startType = type ?? 'buy';
     orderDraft.set({
       symbol,

@@ -3,19 +3,28 @@ import { timeUnits } from './timeframes';
 // Horizontal geometry. Bars are placed by index ("logical" position), so market closures leave
 // no gaps; times outside the loaded bars are extrapolated with the bar interval.
 
+// The horizontal spacing a fresh chart or "Reset chart view" starts at: TradingView's default
+// bar spacing is 6px on every viewport, 8px reads a little easier on the desktop pane.
+export const DEFAULT_TIME_SPACING = 8;
+
+// TradingView never zooms past two bars across the plot, and keeps at least two bars on screen
+// whichever way the view is panned: the right edge may sit up to (visible bars - 2) past the
+// newest bar, and the left edge at most one bar short of the oldest.
+export const MIN_VISIBLE_BARS = 2;
+
 export class TimeScale {
-  spacing = 8;
+  spacing = DEFAULT_TIME_SPACING;
   // Logical index at the right edge of the plot.
   rightEdge = 0;
   width = 0;
   interval = 60_000;
   private times: number[] = [];
   readonly minSpacing = 0.5;
-  rightMarginBars = 5;
+  rightMarginBars = 10;
 
   // As TradingView: zoomed in until two bars fill the plot.
   get maxSpacing(): number {
-    return Math.max(this.minSpacing, this.width / 2);
+    return Math.max(this.minSpacing, this.width / MIN_VISIBLE_BARS);
   }
 
   get count(): number {
@@ -149,10 +158,16 @@ export class TimeScale {
     this.clamp();
   }
 
+  // Zooms around the bar under `anchorX`: that bar stays at the same pixel while the spacing
+  // changes, and the right edge absorbs the rest. The default anchor is the plot's right edge,
+  // which is what a plain wheel step uses: the right offset (empty future bars) stays put and the
+  // candles grow away from it, TradingView's way.
   zoom(factor: number, anchorX = this.width): void {
-    const anchor = this.xToIndex(anchorX);
+    if (!(factor > 0) || !Number.isFinite(factor) || !(this.width > 0)) return;
+    const x = Math.max(0, Math.min(this.width, anchorX));
+    const anchor = this.xToIndex(x);
     this.spacing = Math.max(this.minSpacing, Math.min(this.maxSpacing, this.spacing * factor));
-    this.rightEdge = anchor + (this.width - anchorX) / this.spacing;
+    this.rightEdge = anchor + (this.width - x) / this.spacing;
     this.clamp();
   }
 
@@ -172,10 +187,13 @@ export class TimeScale {
     return this.rightEdge >= this.lastIndex;
   }
 
-  // Keeps at least a few bars on screen whichever way the chart is dragged.
+  // TradingView's pan bounds: at least two bars stay in view on either side, so the newest bars
+  // can be scrolled well left of the right edge (zooming in at the right edge keeps the right
+  // offset and lets the last bar drift left just like TradingView), and the oldest bars cannot
+  // be dragged past the right edge.
   private clamp(): void {
     const visibleBars = this.width / this.spacing;
-    const keep = Math.min(5, this.count);
+    const keep = Math.min(MIN_VISIBLE_BARS, this.count);
     this.rightEdge = Math.max(keep - 1, Math.min(this.lastIndex + visibleBars - keep, this.rightEdge));
   }
 }

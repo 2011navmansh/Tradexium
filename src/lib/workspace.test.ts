@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultSettings } from '@meridian/charts';
 import { makeTab } from './chart-tabs';
-import { activeTab, applyChartSettingsToAll, flushWorkspaceSave, listedPages, closeChart, closeTab, loadProfile, marketTabs, makeChart, openChart, openDialog, openTab, toggleAnalysisMode, removeProfile, saveProfile, setChartSymbol, setMarket, setChartTimeframe, setLinkGroup, setTabLayout, toggleLayoutSync, updateActiveChart, workspace } from './workspace';
+import { activeTab, applyChartSettingsToAll, flushWorkspaceSave, listedPages, closeChart, closeTab, loadProfile, marketTabs, makeChart, openChart, openDialog, openTab, toggleAnalysisMode, removeProfile, saveProfile, setChartSymbol, setMarket, setChartTimeframe, setLinkGroup, setTabLayout, toggleLayoutSync, updateActiveChart, withBorderDefaults, workspace } from './workspace';
 
 test('profile switches retain current edits and persist them without transient UI state', () => {
   const writes = new Map<string, string>();
@@ -67,6 +67,26 @@ test('entering analysis mode leaves trading state behind but keeps charting stat
   assert.equal(state.tool, 'trend');
   assert.deepEqual(state.dialog, { kind: 'alerts' });
   workspace.set({ isAnalysisMode: false, dialog: null, tool: 'cursor' });
+});
+
+test('a workspace saved before borders were on by default turns them on once, everywhere', () => {
+  const off = { ...defaultSettings, isBorderVisible: false };
+  const on = { ...defaultSettings, isBorderVisible: true, scaleFontSize: 14 };
+  const chart = (id: string, settings?: typeof defaultSettings) => ({ ...makeChart('EURUSD'), id, ...(settings ? { settings } : {}) });
+  const state = {
+    ...workspace.get(),
+    charts: [chart('a', off), chart('b', on), chart('c')],
+    profiles: [{ name: 'P', activeTabId: 'tab', tabs: [], charts: [chart('d', off)] }],
+    templates: [{ name: 'T', settings: { drawings: [], indicators: [], isGridShown: true, isVolumeShown: false, type: 'candles' as const, settings: off } }],
+    defaultChartSettings: off,
+  };
+  const migrated = withBorderDefaults(state);
+  assert.deepEqual([migrated.charts[0].settings?.isBorderVisible, migrated.charts[2].settings], [true, undefined]);
+  assert.equal(migrated.charts[1].settings, on, 'settings already so stay as they are');
+  assert.equal(migrated.profiles[0].charts[0].settings?.isBorderVisible, true);
+  assert.equal(migrated.templates[0].settings.settings?.isBorderVisible, true);
+  assert.equal(migrated.defaultChartSettings?.isBorderVisible, true);
+  assert.equal(state.charts[0].settings?.isBorderVisible, false, 'the saved state is not changed in place');
 });
 
 test('imported chart settings reach every chart, and new charts when they are the default', () => {

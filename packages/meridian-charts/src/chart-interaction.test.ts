@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import { MeridianChart } from './chart';
+import { DEFAULT_TIME_SPACING } from './core/time-scale';
 import { meridianDark } from './themes';
 
 // A recording 2d context: every method call and property set lands in `ops`, so a test can ask
@@ -103,7 +104,8 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     await wait(120);
     const chart_ = chart as unknown as Record<string, never> as {
       barList: unknown[]; plotWidth: number; hover: { x: number; y: number } | null; motion: string | null;
-      scaleZoomPending: number; panes: { scale: { min: number; max: number } }[];
+      timeScale: { spacing: number; rightEdge: number; lastIndex: number; rightMarginBars: number; xToIndex: (x: number) => number };
+      panes: { scale: { min: number; max: number; isAuto: boolean; stretch: (factor: number) => void } }[];
       scaleButtonAt: (hover: { x: number; y: number } | null) => { x: number; y: number } | null;
     };
     assert.ok(chart_.barList.length > 0, 'the provider bars loaded');
@@ -157,19 +159,126 @@ test('the price scale badge opens its menu, draws a horizontal line, and the whe
     Array.from(menuAgain.querySelectorAll('.mc-item')).find((item) => (item.textContent ?? '').includes('Add alert'))!.click();
     assert.ok(actions.some(([action, price]) => action === 'alert' && typeof price === 'number'), 'the host hears of the alert');
 
-    // The wheel over the price scale eases the range: a motion runs, the notch joins it, and the
-    // span ends near one 1.15-step narrower — not jumping in a single event.
+    // TradingView's wheel over the price axis: the wheel zooms the PRICE scale around its centre
+    // at once and hands it from Auto to the user; the time scale is never touched from there.
     const scale = chart_.panes[0].scale;
-    const spanBefore = scale.max - scale.min;
+    const ts = chart_.timeScale;
+    const spacingBefore = ts.spacing;
+    const spanAuto = scale.max - scale.min;
     canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: -100, deltaMode: 0 }));
-    assert.equal(chart_.motion, 'scale-zoom', 'the zoom eases over frames');
-    assert.ok(chart_.scaleZoomPending !== 0, 'the notch waits to be eased in');
-    await wait(900);
-    const spanAfter = scale.max - scale.min;
-    assert.ok(spanAfter < spanBefore, 'wheeling up narrows the price range');
-    assert.ok(Math.abs(spanAfter / spanBefore - 1 / 1.15) < 0.05, 'one eased notch totals ≈ 1.15×');
-    assert.equal(chart_.scaleZoomPending, 0, 'the pending notches drained');
-    assert.equal(chart_.motion, null, 'the motion finished');
+    await wait(60);
+    assert.equal(scale.isAuto, false, 'wheel over the price axis takes the scale off Auto');
+    assert.ok(scale.max - scale.min < spanAuto, 'wheel up narrows the price range at once');
+    assert.ok(Math.abs((scale.max - scale.min) / spanAuto - 1 / 1.03) < 1e-6, 'one notch narrows the range by 3%');
+    assert.equal(ts.spacing, spacingBefore, 'the price axis never zooms the time scale');
+
+    const spanManual = scale.max - scale.min;
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250, deltaY: 100, deltaMode: 0 }));
+    await wait(60);
+    assert.ok(scale.max - scale.min > spanManual, 'wheel down widens the price range');
+    assert.equal(ts.spacing, spacingBefore, 'the wheel on the price axis still leaves time alone');
+
+    // Over the plot the wheel zooms TIME only: one notch is a tenth of the bar spacing, anchored
+    // at the right edge so the right offset (empty future bars) stays put, and the manual price
+    // range is left exactly where the user set it.
+    const rightOffsetBefore = ts.rightEdge - ts.lastIndex;
+    const manualSpan = scale.max - scale.min;
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: chart_.plotWidth / 2, clientY: 250, deltaY: -100, deltaMode: 0 }));
+    await wait(60);
+    assert.ok(Math.abs(ts.spacing / spacingBefore - 1.1) < 1e-9, 'one notch zooms the bar spacing by 1.1x');
+    assert.ok(Math.abs((ts.rightEdge - ts.lastIndex) - rightOffsetBefore) < 1e-9, 'the right offset stays put');
+    assert.ok(Math.abs((scale.max - scale.min) - manualSpan) < 1e-9, 'the time zoom leaves the manual price scale untouched');
+
+    // Ctrl + wheel zooms around the bar under the pointer instead.
+    const anchorX = chart_.plotWidth / 2;
+    const indexAtPointer = ts.xToIndex(anchorX);
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: anchorX, clientY: 250, deltaY: -100, ctrlKey: true, deltaMode: 0 }));
+    await wait(60);
+    assert.ok(Math.abs(ts.xToIndex(anchorX) - indexAtPointer) < 1e-6, 'Ctrl + wheel keeps the bar under the pointer in place');
+
+    // Shift + wheel scrolls the plot sideways without changing the bar spacing.
+    const spacingShift = ts.spacing;
+    const edgeShift = ts.rightEdge;
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: anchorX, clientY: 250, deltaY: -100, shiftKey: true, deltaMode: 0 }));
+    await wait(60);
+    assert.equal(ts.spacing, spacingShift, 'Shift + wheel leaves the zoom alone');
+    assert.ok(ts.rightEdge > edgeShift, 'Shift + wheel scrolls the plot');
+
+    // A horizontal wheel step scrolls the same way.
+    const edgeX = ts.rightEdge;
+    const spacingX = ts.spacing;
+    canvas.dispatchEvent(new window.WheelEvent('wheel', { bubbles: true, cancelable: true, clientX: anchorX, clientY: 250, deltaX: 100, deltaY: 0, deltaMode: 0 }));
+    await wait(60);
+    assert.equal(ts.spacing, spacingX, 'a horizontal wheel leaves the zoom alone');
+    assert.ok(ts.rightEdge > edgeX, 'a horizontal wheel scrolls the plot');
+
+    // Double-click on the price axis returns it to Auto (fitting the data again).
+    canvas.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: chart_.plotWidth + 20, clientY: 250 }));
+    await wait(60);
+    assert.equal(scale.isAuto, true, 'a double-click on the price axis returns the scale to Auto');
+
+    // Double-click on the time axis resets the bar spacing and returns to the latest bar.
+    ts.spacing = 20;
+    canvas.dispatchEvent(new window.MouseEvent('dblclick', { bubbles: true, cancelable: true, clientX: 300, clientY: 480 }));
+    await wait(30);
+    assert.equal(ts.spacing, DEFAULT_TIME_SPACING, 'a double-click on the time axis resets the bar spacing');
+    assert.equal(ts.rightEdge, ts.lastIndex + ts.rightMarginBars, 'the time axis reset returns to the latest bar');
+
+  } finally {
+    dom.window.close();
+  }
+});
+
+test('the scale menu names the pending type that can rest at the price', async () => {
+  const { window, dom } = setup();
+  const provider = {
+    getBars: async (_symbol: string, _timeframe: string, range: { limit: number }) =>
+      Array.from({ length: Math.min(range.limit, 300) }, (_, index) => ({
+        time: Date.UTC(2026, 0, 1) + index * 86_400_000,
+        open: 100 + index * 0.2,
+        high: 102 + index * 0.2,
+        low: 98 + index * 0.2,
+        close: 101 + index * 0.2,
+        volume: 1000,
+      })),
+  };
+  const host = window.document.getElementById('host')!;
+  const chart = new MeridianChart(host, { symbol: 'TEST', timeframe: '1D', provider, theme: meridianDark, historyBars: 200 });
+  try {
+    await wait(120);
+    const chart_ = chart as unknown as Record<string, never> as {
+      hover: { x: number; y: number } | null;
+      panes: { scale: { min: number; max: number; priceToY: (price: number) => number } }[];
+      scaleButtonAt: (hover: { x: number; y: number } | null) => { x: number; y: number } | null;
+      closeMenu?: () => void;
+    };
+    chart.setBidPrice(130);
+    chart.setAskPrice(130.1);
+    const canvas = host.querySelector('canvas')!;
+    const fire = (type: string, x: number, y: number) => {
+      const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }) as MouseEvent & Record<string, unknown>;
+      event.pointerType = 'mouse';
+      event.pointerId = 1;
+      return event;
+    };
+    const labelsAt = (price: number): string[] => {
+      canvas.dispatchEvent(fire('pointermove', 500, chart_.panes[0].scale.priceToY(price)));
+      const button = chart_.scaleButtonAt(chart_.hover)!;
+      canvas.dispatchEvent(fire('pointerdown', button.x, button.y));
+      const menu = window.document.querySelector('.mc-menu-popup');
+      assert.ok(menu, `the menu opens at ${price}`);
+      const labels = Array.from(menu!.querySelectorAll('.mc-item')).map((item) => item.textContent ?? '');
+      chart_.closeMenu?.();
+      return labels;
+    };
+
+    const below = labelsAt(125);
+    assert.ok(below.some((label) => label.startsWith('Sell TEST @') && label.endsWith('stop')), 'a sell below the market is a stop');
+    assert.ok(below.some((label) => label.startsWith('Buy TEST @') && label.endsWith('limit')), 'a buy below the market is a limit');
+
+    const above = labelsAt(140);
+    assert.ok(above.some((label) => label.startsWith('Sell TEST @') && label.endsWith('limit')), 'a sell above the market is a limit');
+    assert.ok(above.some((label) => label.startsWith('Buy TEST @') && label.endsWith('stop')), 'a buy above the market is a stop');
   } finally {
     dom.window.close();
   }
@@ -212,7 +321,7 @@ test('a symbol or timeframe change sends the price scale back to auto-fit', asyn
     chart_.timeScale.spacing = 14;
     await chart.setMarket('TEST', '4h');
     assert.equal(scale.isAuto, true, 'a timeframe change returns the price scale to auto-fit');
-    assert.equal(chart_.timeScale.spacing, 8, 'the time axis returns to its default spacing');
+    assert.equal(chart_.timeScale.spacing, DEFAULT_TIME_SPACING, 'the time axis returns to its default spacing');
 
     // A symbol change does the same, even when the timeframe stays put.
     scale.stretch(1.5);

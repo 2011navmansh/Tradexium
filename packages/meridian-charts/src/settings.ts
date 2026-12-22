@@ -64,7 +64,7 @@ export const defaultSettings: ChartSettings = {
   upColor: null,
   downColor: null,
   isBodyVisible: true,
-  isBorderVisible: false,
+  isBorderVisible: true,
   borderUpColor: null,
   borderDownColor: null,
   isWickVisible: true,
@@ -105,7 +105,7 @@ export const defaultSettings: ChartSettings = {
   isTimeCrosshairLabelShown: true,
   scaleMode: 'normal',
   isScaleInverted: false,
-  rightMarginBars: 5,
+  rightMarginBars: 10,
   topMarginPercent: 10,
   bottomMarginPercent: 10,
 };

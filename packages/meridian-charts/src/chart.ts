@@ -1,6 +1,6 @@
 import { formatCountdown, formatCrosshairTime, formatDuration, formatPrice, formatValue, precisionOf } from './core/format';
 import { PriceScale, type ScaleMode } from './core/price-scale';
-import { TimeScale } from './core/time-scale';
+import { DEFAULT_TIME_SPACING, TimeScale } from './core/time-scale';
 import { timeTicks } from './core/time-ticks';
 import { barEnd, mergeDetail, nextReplayTime as replayTimeAfter, replayOpening, revealReplay } from './core/replay';
 import { isTimeframe, timeframeMs, timeUnits } from './core/timeframes';
@@ -328,7 +328,7 @@ interface PanSample {
   readonly time: number;
 }
 
-type ViewMotion = 'glide' | 'zoom' | 'scale-zoom' | 'return';
+type ViewMotion = 'glide' | 'return';
 
 // The pill at the plot's lower right, in the order it is drawn.
 const viewControls = [
@@ -385,15 +385,14 @@ const GLIDE_RELEASE_MS = 70;
 const GLIDE_SAMPLES = 5;
 // No release moves the view faster than its own width in this long.
 const GLIDE_FASTEST_MS = 160;
+// TradingView's zoom steps: one 100-unit wheel notch changes the bar spacing by a tenth, and a
+// notch of the price axis narrows or widens the price range by about 3%. Both apply at once.
 const ZOOM_NOTCH = 1.1;
-const ZOOM_EASE_MS = 45;
-// Wheel zoom of the price scale: a notch widens or narrows the range by 15%, eased over frames so
-// a spin glides smoothly instead of stepping.
-const SCALE_ZOOM_NOTCH = 1.15;
-const SCALE_ZOOM_EASE_MS = 130;
-const ZOOM_REST = 0.004;
+const SCALE_ZOOM_NOTCH = 1.03;
 const ZOOM_BUTTON_NOTCHES = 2.4;
 const RETURN_MS = 360;
+// A horizontal (or Shift-swapped) wheel scrolls the plot this many pixels per 100 wheel units.
+const WHEEL_PAN_PX = 80;
 // A finger held this long within TOUCH_SLOP pixels shows the crosshair instead of panning.
 const TOUCH_PRESS_MS = 400;
 const TOUCH_SLOP = 8;
@@ -470,6 +469,7 @@ export class MeridianChart {
   private readonly root: HTMLElement;
   private readonly main: HTMLElement;
   private readonly viewBar: HTMLElement;
+  private autoButton!: HTMLButtonElement;
   private latestButton!: HTMLButtonElement;
   private readonly canvas: HTMLCanvasElement;
   private readonly overlay: HTMLCanvasElement;
@@ -540,9 +540,6 @@ export class MeridianChart {
   private drag: Drag | null = null;
   private hover: Pt | null = null;
   private wheel = { x: 0, y: 0, time: 0 };
-  // The price scale's wheel zoom eases in through here: pending notches and the pane being scaled.
-  private scaleZoomPending = 0;
-  private scaleZoomPane: Pane | null = null;
   // The host's handler for the scale's "+" menu, if it gave one.
   private scalePriceAction: ((action: ScalePriceAction, price: number) => void) | null;
   // The host's handler for the end of a draggable price line drag, if it gave one.
@@ -557,8 +554,6 @@ export class MeridianChart {
   private frame = 0;
   private motion: ViewMotion | null = null;
   private motionFrame = 0;
-  private zoomPending = 0;
-  private zoomAnchorX = 0;
   private pointerTime = 0;
   private pinch: { distance: number; midX: number } | null = null;
   private pressTimer?: ReturnType<typeof setTimeout>;
@@ -659,6 +654,14 @@ export class MeridianChart {
     scaleButton.setAttribute('aria-haspopup', 'menu');
     scaleButton.innerHTML = iconSvg('settings', 18);
     scaleButton.addEventListener('click', () => this.openScaleSettings());
+    // As in TradingView, a small "A" appears at the foot of the price axis while the scale is
+    // manual: one click hands it back to Auto (fitting the visible data again).
+    this.autoButton = element('button', 'mc-auto-button', this.main);
+    this.autoButton.type = 'button';
+    this.autoButton.title = 'Auto (fits data to screen)';
+    this.autoButton.setAttribute('aria-label', 'Auto scale');
+    this.autoButton.textContent = 'A';
+    this.autoButton.addEventListener('click', () => this.resetPriceScale());
     this.viewBar = element('div', 'mc-viewbar', this.main);
     this.viewBar.setAttribute('role', 'group');
     this.viewBar.setAttribute('aria-label', 'Chart view');
@@ -942,7 +945,7 @@ export class MeridianChart {
   // Back to the latest bars with every scale fitting its data.
   resetView(): void {
     this.stopMotion();
-    this.timeScale.spacing = 8;
+    this.timeScale.spacing = DEFAULT_TIME_SPACING;
     this.scrollToEnd();
   }
 
@@ -2344,7 +2347,11 @@ export class MeridianChart {
       return;
     }
     if (p.y >= this.height - TIME_AXIS_HEIGHT) { this.resetTimeScale(); return; }
-    if (p.x >= this.plotWidth) { this.paneAt(p.y)?.scale.reset(); this.invalidate(); return; }
+    if (p.x >= this.plotWidth) {
+      const pane = this.paneAt(p.y);
+      if (pane) this.resetPriceScale(pane);
+      return;
+    }
     const hit = this.hitDrawing(p);
     if (!hit) return;
     // Text is edited in place where the drawing shows some. A plain line opens its settings, where
@@ -2384,8 +2391,8 @@ export class MeridianChart {
   private scaleMenu(pane: Pane): MenuEntry[] {
     const scale = pane.scale;
     const entries: MenuEntry[] = [
-      { label: 'Auto (fits data to screen)', isChecked: scale.isAuto, action: () => { if (scale.isAuto) scale.isAuto = false; else scale.reset(); this.invalidate(); } },
-      { label: 'Reset price scale', icon: 'reset', shortcut: 'Alt+R', action: () => { scale.reset(); this.invalidate(); } },
+      { label: 'Auto (fits data to screen)', isChecked: scale.isAuto, action: () => { if (scale.isAuto) { scale.isAuto = false; this.invalidate(); } else this.resetPriceScale(pane); } },
+      { label: 'Reset price scale', icon: 'reset', shortcut: 'Alt+R', action: () => this.resetPriceScale(pane) },
     ];
     if (pane !== this.panes[0]) return entries;
     return [
@@ -2510,8 +2517,8 @@ export class MeridianChart {
 
   // ── View motion ─────────────────────────────────────────────────────────
 
-  // One movement of the view at a time: the glide after a drag, a wheel zoom easing in, or the
-  // return to the latest bar. A press, a new movement or a view set from outside ends it.
+  // One movement of the view at a time: the glide after a drag, or the return to the latest
+  // bar. A press, a new movement or a view set from outside ends it.
   private startMotion(kind: ViewMotion, step: (elapsed: number) => boolean): void {
     this.stopMotion();
     this.motion = kind;
@@ -2555,48 +2562,22 @@ export class MeridianChart {
     });
   }
 
-  // `notches` of wheel zoom, taken a share per frame so a notch arrives as a short ease, not a
-  // jump. Notches that land while it runs join it.
-  private easeZoom(notches: number, anchorX: number): void {
-    if (this.isMotionReduced) {
-      this.stopMotion();
-      this.timeScale.zoom(ZOOM_NOTCH ** notches, anchorX);
-      return;
-    }
-    this.zoomAnchorX = anchorX;
-    if (this.motion === 'zoom') {
-      this.zoomPending += notches;
-      return;
-    }
-    this.zoomPending = notches;
-    this.startMotion('zoom', (elapsed) => {
-      const share = Math.abs(this.zoomPending) < ZOOM_REST ? this.zoomPending : this.zoomPending * (1 - Math.exp(-elapsed / ZOOM_EASE_MS));
-      this.zoomPending -= share;
-      this.timeScale.zoom(ZOOM_NOTCH ** share, this.zoomAnchorX);
-      return this.zoomPending !== 0;
-    });
+  // Time-scale zoom, as TradingView's wheel: `notches` of 100 wheel units, each a tenth of the
+  // spacing. A plain step anchors at the right edge (the right offset stays put); Ctrl/Cmd
+  // anchors at the bar under the pointer. Applied at once, so fast spins neither queue nor
+  // overshoot and zooming in always responds on the same event.
+  private zoomTime(notches: number, anchorX = this.plotWidth): void {
+    if (!notches || !Number.isFinite(notches) || !(this.timeScale.width > 0)) return;
+    this.timeScale.zoom(ZOOM_NOTCH ** notches, anchorX);
   }
 
-  // The price scale's wheel zoom eases in like the time-axis zoom: a share of the pending notches
-  // is taken each frame, so one notch glides and a burst of them joins a single smooth motion.
-  private easeScaleZoom(notches: number, pane: Pane): void {
-    if (this.isMotionReduced) {
-      this.stopMotion();
-      pane.scale.stretch(Math.max(0.5, Math.min(2, SCALE_ZOOM_NOTCH ** notches)));
-      return;
-    }
-    this.scaleZoomPane = pane;
-    if (this.motion === 'scale-zoom') {
-      this.scaleZoomPending += notches;
-      return;
-    }
-    this.scaleZoomPending = notches;
-    this.startMotion('scale-zoom', (elapsed) => {
-      const share = Math.abs(this.scaleZoomPending) < ZOOM_REST ? this.scaleZoomPending : this.scaleZoomPending * (1 - Math.exp(-elapsed / SCALE_ZOOM_EASE_MS));
-      this.scaleZoomPending -= share;
-      this.scaleZoomPane?.scale.stretch(Math.max(0.5, Math.min(2, SCALE_ZOOM_NOTCH ** share)));
-      return this.scaleZoomPending !== 0;
-    });
+  // Price-axis wheel zoom, as TradingView's: wheel up (`zoomIn` > 0) narrows the range and wheel
+  // down widens it, around the pane's centre; touching the axis hands the scale from Auto to the
+  // user. The time scale is never touched from the price axis, whatever scale mode the pane is in.
+  private zoomPriceScale(pane: Pane, zoomIn: number): void {
+    const step = Math.max(-2, Math.min(2, zoomIn));
+    if (!step) return;
+    pane.scale.stretch(Math.max(0.5, Math.min(2, SCALE_ZOOM_NOTCH ** -step)));
   }
 
   // Back to the latest bar, as `scrollToEnd`, but the view travels there.
@@ -2621,7 +2602,10 @@ export class MeridianChart {
   private runViewControl(key: ViewControlKey): void {
     this.requestedView = null;
     if (key === 'latest') this.returnToLatest();
-    else this.easeZoom(key === 'zoom-in' ? ZOOM_BUTTON_NOTCHES : -ZOOM_BUTTON_NOTCHES, this.plotWidth);
+    else {
+      this.stopMotion();
+      this.zoomTime(key === 'zoom-in' ? ZOOM_BUTTON_NOTCHES : -ZOOM_BUTTON_NOTCHES);
+    }
     this.invalidate();
   }
 
@@ -2638,15 +2622,27 @@ export class MeridianChart {
   private resetTimeScale(): void {
     this.requestedView = null;
     this.stopMotion();
-    this.timeScale.spacing = 8;
+    this.wheel = { x: 0, y: 0, time: 0 };
+    this.timeScale.spacing = DEFAULT_TIME_SPACING;
     this.timeScale.scrollToEnd();
     this.invalidate();
   }
 
-  // TradingView's wheel: deltas in hundredths (lines and pages scaled up), a vertical step zooms by
-  // at most a tenth per event around the right edge (around the pointer with Ctrl), a horizontal
-  // one scrolls 0.8px per unit. Shift swaps the axes off macOS, and a gesture that is mostly one
-  // axis drops the other.
+  // Back to Auto: the price scale fits the visible data again. TradingView's double-click on the
+  // price axis, the "A" button at the foot of the axis, and its scale menu all come here.
+  private resetPriceScale(pane = this.panes[0]): void {
+    pane.scale.reset();
+    this.invalidate();
+  }
+
+  // TradingView's wheel, edge for edge:
+  //  - over the plot or the time axis, a vertical step zooms the time scale by a tenth per notch
+  //    (at most one notch per event) around the right edge; with Ctrl/Cmd it zooms around the bar
+  //    under the pointer instead. The price scale is left alone.
+  //  - over a price axis, a vertical step zooms that pane's price scale around its centre (wheel
+  //    up narrows, wheel down widens) and takes it off Auto; the time scale is left alone.
+  //  - a horizontal step scrolls the plot 0.8px per unit. Off macOS Shift swaps the axes, so
+  //    Shift+wheel scrolls horizontally. A gesture that is mostly one axis drops the other.
   private onWheel = (event: WheelEvent): void => {
     event.preventDefault();
     this.requestedView = null;
@@ -2656,6 +2652,7 @@ export class MeridianChart {
     const rawY = isSwapped ? event.deltaX : event.deltaY;
     if (event.timeStamp - this.wheel.time > 100) this.wheel = { x: 0, y: 0, time: 0 };
     this.wheel = { x: this.wheel.x + rawX, y: this.wheel.y + rawY, time: event.timeStamp };
+    // In wheel units of 100 (a standard notch), lines and pages scaled up to match.
     let deltaX = rawX * unit / 100;
     let deltaY = rawY * unit / 100;
     if (this.wheel.x && this.wheel.y) {
@@ -2663,20 +2660,20 @@ export class MeridianChart {
       if (Math.abs(this.wheel.y) >= Math.abs(3 * this.wheel.x)) deltaX = 0;
     }
     if (deltaY) {
+      this.stopMotion();
       const p = this.point(event);
-      if (p.x >= this.plotWidth) {
-        // The wheel over the price scale zooms the price scale, eased so a spin glides instead of
-        // stepping: up narrows the range, down widens it.
-        const pane = this.paneAt(p.y) ?? this.panes[0];
-        this.easeScaleZoom(Math.max(-2, Math.min(2, deltaY)), pane);
+      const onPriceAxis = p.x >= this.plotWidth && p.y < this.height - TIME_AXIS_HEIGHT;
+      if (onPriceAxis) {
+        this.zoomPriceScale(this.paneAt(p.y) ?? this.panes[0], -deltaY);
       } else {
         const isAtPointer = event.ctrlKey || event.metaKey;
-        this.easeZoom(Math.max(-1, Math.min(1, -deltaY)), isAtPointer ? Math.max(1, Math.min(p.x, this.plotWidth - 2)) : this.plotWidth);
+        const anchorX = isAtPointer ? Math.max(1, Math.min(p.x, this.plotWidth - 2)) : this.plotWidth;
+        this.zoomTime(Math.max(-1, Math.min(1, -deltaY)), anchorX);
       }
     }
     if (deltaX) {
-      if (this.motion !== 'zoom') this.stopMotion();
-      this.timeScale.pan(-80 * deltaX);
+      this.stopMotion();
+      this.timeScale.pan(-WHEEL_PAN_PX * deltaX);
     }
     this.invalidate();
   };
@@ -3752,7 +3749,10 @@ export class MeridianChart {
     if (base) price.scale.base = base;
     for (const pane of this.panes) {
       const range = ranges.get(pane.id);
-      if (range && Number.isFinite(range[0]) && Number.isFinite(range[1])) pane.scale.fit(range[0], range[1]);
+      if (!range || !Number.isFinite(range[0]) || !Number.isFinite(range[1])) continue;
+      // Auto fits the visible data. A manual scale is never touched here, so zooming or panning
+      // time never moves the price range the user set (TradingView's Auto switch).
+      pane.scale.fit(range[0], range[1]);
     }
   }
 
@@ -3786,6 +3786,9 @@ export class MeridianChart {
     const { from, to } = this.timeScale.visible();
     const hasBars = this.barList.length > 0;
     if (hasBars) this.fitScales(from, to);
+    const isPriceAuto = this.panes[0].scale.isAuto;
+    this.autoButton.classList.toggle('is-shown', !isPriceAuto);
+    this.autoButton.setAttribute('aria-pressed', String(!isPriceAuto));
     // While a view motion runs the scale moves every frame; re-measuring the axis then would resize
     // it frame to frame and the price scale would shake. The width settles once the motion ends.
     if (!this.motion) {
@@ -4822,15 +4825,23 @@ export class MeridianChart {
 
   // The price scale's "+" menu: TradingView's five actions at the crosshair's price. The host
   // handles the alert and order actions; 'draw-line' is drawn by the chart itself either way.
+  // A pending order has to sit on the right side of the market, so with live quotes the words
+  // follow the price: below it a buy is a limit and a sell a stop, above it the reverse.
   private openScalePriceMenu(price: number, at: Pt): void {
     const text = this.axisText(this.panes[0], price);
     const symbol = this.symbol;
     const run = (action: ScalePriceAction) => this.runScalePriceAction(action, price);
+    const level = Number(price.toFixed(Math.max(0, this.precision)));
+    const bid = this.bidPrice;
+    const ask = this.askPrice;
+    const hasQuote = bid !== null && ask !== null && bid > 0 && ask > 0;
+    const isSellLimit = !hasQuote || (bid !== null && level > bid);
+    const isBuyStop = !hasQuote || (ask !== null && level > ask);
     this.closeMenu?.();
     this.closeMenu = openMenu(this.main, Math.max(4, at.x - 190), Math.max(4, at.y + 14), [
       { label: `Add alert at ${text}`, icon: 'menu-alert', action: () => run('alert') },
-      { label: `Sell ${symbol} @ ${text} limit`, icon: 'menu-sell', action: () => run('sell') },
-      { label: `Buy ${symbol} @ ${text} stop`, icon: 'menu-buy', action: () => run('buy') },
+      { label: `Sell ${symbol} @ ${text} ${isSellLimit ? 'limit' : 'stop'}`, icon: 'menu-sell', action: () => run('sell') },
+      { label: `Buy ${symbol} @ ${text} ${isBuyStop ? 'stop' : 'limit'}`, icon: 'menu-buy', action: () => run('buy') },
       { label: `Add order on ${symbol} at ${text}…`, icon: 'menu-order', action: () => run('order') },
       separator,
       { label: `Draw horizontal line at ${text}`, icon: 'menu-horizontal-line', action: () => run('draw-line') },

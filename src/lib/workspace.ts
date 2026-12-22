@@ -295,6 +295,45 @@ function defaultTab(market: Market): { tab: ChartTab; charts: ChartConfig[] } {
   return { tab: makeTab(newId(), [chart.id], 's', ['crosshair'], market), charts: [chart] };
 }
 
+// Chart Settings saved before borders were on by default keep them off. An older workspace turns
+// them on once when it loads; the marker lets a later choice to turn them off stick.
+const BORDER_DEFAULT_KEY = 'tradexium.chart-borders.v1';
+
+function migrateSavedBorders(): boolean {
+  try {
+    if (localStorage.getItem(BORDER_DEFAULT_KEY) !== null) return false;
+    localStorage.setItem(BORDER_DEFAULT_KEY, '1');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function withBordersOn(settings: ChartSettings): ChartSettings {
+  return settings.isBorderVisible ? settings : { ...settings, isBorderVisible: true };
+}
+
+function withChartBordersOn(chart: ChartConfig): ChartConfig {
+  return chart.settings ? { ...chart, settings: withBordersOn(chart.settings) } : chart;
+}
+
+function withTemplateBordersOn(template: ChartTemplate): ChartTemplate {
+  const settings = template.settings.settings;
+  return settings && !settings.isBorderVisible ? { ...template, settings: { ...template.settings, settings: withBordersOn(settings) } } : template;
+}
+
+// Turns borders on for every setting a workspace saved with the old default: its open charts,
+// saved profiles, templates and the settings new charts start with.
+export function withBorderDefaults(state: WorkspaceState): WorkspaceState {
+  return {
+    ...state,
+    charts: state.charts.map(withChartBordersOn),
+    profiles: state.profiles.map((profile) => ({ ...profile, charts: profile.charts.map(withChartBordersOn) })),
+    templates: state.templates.map(withTemplateBordersOn),
+    ...(state.defaultChartSettings ? { defaultChartSettings: withBordersOn(state.defaultChartSettings) } : {}),
+  };
+}
+
 function initialState(): WorkspaceState {
   const { tab, charts } = defaultTab('fx');
   const defaults: WorkspaceState = {
@@ -349,6 +388,7 @@ function initialState(): WorkspaceState {
     // old window fields are read once by `restoreWorkspaceCharts` and dropped.
     const { scheme, layout, activeChartId, windowStack, ...saved } = stored ?? {};
     if (stored && Array.isArray(saved.charts)) {
+      const isPreBorderDefault = migrateSavedBorders();
       const charts = restoreWorkspaceCharts(stored);
       const drawingSync = drawingSyncs.find((candidate) => candidate.key === saved.drawingSync)?.key ?? defaults.drawingSync;
       const replayMode = replayModes.find((candidate) => candidate.key === saved.replayMode)?.key ?? defaults.replayMode;
@@ -363,7 +403,7 @@ function initialState(): WorkspaceState {
       if (saved.defaultChartSettings === undefined) delete restored.defaultChartSettings;
       else restored.defaultChartSettings = restoreSettings(saved.defaultChartSettings);
       if (typeof saved.defaultChartTheme !== 'string') delete restored.defaultChartTheme;
-      return restored;
+      return isPreBorderDefault ? withBorderDefaults(restored) : restored;
     }
   } catch {
     // Storage can be unavailable or hold a stale shape; fall back to the default profile.

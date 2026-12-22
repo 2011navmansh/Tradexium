@@ -7,6 +7,22 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The price scale's "+" menu places its order at the clicked price.** Sell, Buy and Add order
+  open the ticket pending at that price — a limit or a stop, whichever side of the market allows —
+  instead of a market order, and the menu names the type it will use. Asking again while the
+  ticket is open refills it with the new price.
+- **Chart scale and zoom behave like TradingView's.** The wheel over the plot or time axis zooms
+  the bar spacing by a tenth per notch around the right edge (Ctrl/Cmd around the pointer),
+  immediately and every time; Shift + wheel or a horizontal wheel scrolls the plot. The wheel
+  over the price axis always zooms the price range around its centre at once and hands the scale
+  from Auto to the user. Auto fits the visible bars again, leaving a manual range untouched on
+  horizontal zoom, and a small "A" button at the foot of the price axis (or a double-click on
+  the axis) returns it to Auto. The pan bounds now match TradingView: at least two bars stay on
+  screen either way, so zooming in lets the newest bar drift left as the empty right margin
+  grows, and the default right margin is 10 bars.
+
 ## [2.5.0] - 2026-12-20
 
 ### Added

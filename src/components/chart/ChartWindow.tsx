@@ -23,6 +23,7 @@ import { importedThemes } from '../../lib/custom-themes';
 import { focusChart, isSyncedDrawings, layoutDrawings, openDialog, setLayoutDrawings, updateChart, workspace, type ChartConfig } from '../../lib/workspace';
 import { addAlert, chartMenu, liteChartMenu } from '../../lib/chart-menu';
 import { newOrder } from '../../lib/commands';
+import { scaleOrderAt } from '../../lib/scale-orders';
 import { openContextMenu } from '../../lib/context-menu';
 import { OneClickPanel } from './OneClickPanel';
 import { TradeMarks } from './TradeMarks';
@@ -183,11 +184,16 @@ export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite =
       digits: symbolDigits(current.symbol),
       settings: current.settings,
       drawingTemplates: drawingTemplateStore,
-      // The price scale's "+" menu: an alert at the price, or the order ticket for it; the chart
-      // draws the horizontal line itself.
+      // The price scale's "+" menu: an alert at the price, or the order ticket pending at it with
+      // the side and limit/stop that fits the price; the chart draws the horizontal line itself.
       onScalePriceAction: (action, price) => {
-        if (action === 'alert') addAlert(current.symbol, price, symbolDigits(current.symbol));
-        else if (action !== 'draw-line') newOrder(current.symbol);
+        const live = chartRef.current;
+        const digits = symbolDigits(live.symbol);
+        if (action === 'alert') addAlert(live.symbol, price, digits);
+        else if (action !== 'draw-line') {
+          const order = scaleOrderAt(action, price, session.get().ticks[live.symbol], digits);
+          newOrder(live.symbol, { ...order, chartId: live.id });
+        }
       },
       // An alert line held and dragged up or down edits its price; the dialog confirms the move.
       onPriceLineDragEnd: (lineId, linePrice) => openDialog({ kind: 'alertEdit', id: lineId.replace(/^alert-/, ''), price: linePrice }),

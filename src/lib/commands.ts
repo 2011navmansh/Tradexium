@@ -1,4 +1,5 @@
 import type { ChartTimeframe } from './mt5-timeframes';
+import type { OrderTypeKey } from '../../shared/protocol';
 import { isWeb } from './platform';
 import { canTradeSymbol } from '../../shared/feeds';
 import { defaultSymbol } from './broker-symbols';
@@ -39,15 +40,32 @@ export function placeBacktestOrder(): void {
   workspace.set({ tool: 'riskOrder' });
 }
 
+export interface OrderSeed {
+  // The pending type and entry a chart menu or the price scale asked for; market orders have none.
+  type?: OrderTypeKey;
+  price?: number;
+  // The chart the ticket was asked from, so a replaying or backtesting chart can refuse it.
+  chartId?: string;
+}
+
 // Without a symbol the ticket is for the active chart, so it counts as opened from that chart; a
 // chart in a running backtest starts the Risk Order tool instead.
-export function newOrder(symbol?: string): void {
-  const chart = symbol ? undefined : activeChart(workspace.get());
+export function newOrder(symbol?: string, seed?: OrderSeed): void {
+  const chart = seed?.chartId
+    ? workspace.get().charts.find((candidate) => candidate.id === seed.chartId)
+    : symbol ? undefined : activeChart(workspace.get());
   if (chart && isBacktestingChart(chart.id)) {
     placeBacktestOrder();
     return;
   }
-  openDialog({ kind: 'order', symbol: symbol ?? defaultSymbol(), ...(chart ? { chartId: chart.id } : {}) });
+  const chartId = seed?.chartId ?? chart?.id;
+  openDialog({
+    kind: 'order',
+    symbol: symbol ?? chart?.symbol ?? defaultSymbol(),
+    ...(chartId ? { chartId } : {}),
+    ...(seed?.type ? { type: seed.type } : {}),
+    ...(seed?.price !== undefined ? { price: seed.price } : {}),
+  });
 }
 
 export function setChartType(type: ChartType): void {
