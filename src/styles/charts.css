@@ -172,6 +172,10 @@
   font-size: 12px;
 }
 
+/* The price pane's legend starts below the one-click strip (or the note in its place), so the
+   indicator rows are never hidden behind it. The chart reads this on its main legend only. */
+.chart-window.has-one-click { --mc-legend-shift: 58px; }
+
 /* Status pills over a chart: that its trades are simulated, and what the agent is doing on it. */
 .chart-status-pill {
   display: inline-flex;

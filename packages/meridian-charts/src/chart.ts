@@ -1798,7 +1798,7 @@ export class MeridianChart {
       toggle: (studyId) => this.toggleStudy(studyId),
       settings: (studyId) => this.openIndicatorSettings(studyId),
       remove: (studyId) => this.removeIndicator(studyId),
-    });
+    }, id === 'price');
     const scale = new PriceScale();
     if (id !== 'price') scale.margins = { top: 0.1, bottom: 0.1 };
     return { id, weight, scale, top: 0, height: 0, legend };

@@ -71,6 +71,10 @@ const css = `
 .mc-legend-row:hover .mc-legend-actions { display: flex; }
 .mc-legend-actions button { width: 22px; height: 20px; display: flex; align-items: center; justify-content: center; border: 0; padding: 0; border-radius: 3px; background: transparent; color: var(--mc-icon); cursor: pointer; box-shadow: none; min-height: 0; }
 .mc-legend-actions button:hover { background: var(--mc-hover); color: var(--mc-text); }
+.mc-legend-more { align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 20px; padding: 0 8px 4px; border: 0; border-radius: var(--mc-radius-tag); background: transparent; color: var(--mc-legend-text, var(--mc-text)); font: 700 13px/1 var(--mc-font); letter-spacing: 0.06em; cursor: pointer; pointer-events: auto; box-shadow: none; min-height: 0; }
+.mc-legend-more:hover, .mc-legend-more.is-open { background: var(--mc-legend-hover); color: var(--mc-text); }
+.mc-legend-popup { display: flex; flex-direction: column; gap: 2px; align-self: flex-start; min-width: 0; max-width: 100%; max-height: 280px; overflow-y: auto; padding: 4px; border-radius: var(--mc-radius-menu); background: var(--mc-menu); box-shadow: var(--mc-menu-shadow); pointer-events: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mc-legend-popup .mc-legend-row { align-self: stretch; }
 
 .mc-stylebar { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 4px; border-radius: var(--mc-radius-menu); background: var(--mc-menu); border: 0; box-shadow: var(--mc-menu-shadow); }
 .mc-stylebar .mc-btn { width: 34px; height: 34px; position: relative; }

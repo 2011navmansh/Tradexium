@@ -424,9 +424,16 @@ export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite =
     };
   }, [instance]);
 
+  // The SELL/volume/BUY strip (or the note that takes its place) sits at the chart's top-left
+  // corner. The chart legend shifts below it when it is there, so indicators never hide behind it.
+  const canTrade = canTradeSymbol(chart.symbol);
+  const hasOneClickPanel = isOneClickEnabled && canTrade && (!isReplaying || isBacktesting);
+  const hasOneClickOff = isOneClickEnabled && (canTrade ? isReplaying && !isBacktesting : true);
+  const hasOneClickStrip = hasOneClickPanel || hasOneClickOff;
+
   return (
     <div
-      className={`chart-window${isActive ? ' is-active' : ''}${ownTheme ? ' a5' : ''}`}
+      className={`chart-window${isActive ? ' is-active' : ''}${ownTheme ? ' a5' : ''}${hasOneClickStrip ? ' has-one-click' : ''}`}
       data-chart-id={chart.id}
       ref={cell}
       onMouseDown={() => focusChart(chart.id)}
@@ -439,9 +446,9 @@ export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite =
       {isBacktesting && <WatchLines symbol={chart.symbol} controller={instance} />}
       {isBacktesting && <WatchMarks symbol={chart.symbol} controller={instance} />}
       {(isTradeOverlayShown || isBacktesting) && <TradeOverlay chart={instance} symbol={chart.symbol} digits={digits} isReplaying={isReplaying} isBacktesting={isBacktesting} />}
-      {isOneClickEnabled && canTradeSymbol(chart.symbol) && (!isReplaying || isBacktesting) && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
-      {isOneClickEnabled && canTradeSymbol(chart.symbol) && isReplaying && !isBacktesting && <div className="one-click-off" role="status">{replayTradingHint}</div>}
-      {isOneClickEnabled && !canTradeSymbol(chart.symbol) && <div className="one-click-off" role="status">{dataOnlyHint(chart.symbol)}</div>}
+      {hasOneClickPanel && <OneClickPanel symbol={chart.symbol} digits={digits} isBacktesting={isBacktesting} />}
+      {hasOneClickOff && canTrade && <div className="one-click-off" role="status">{replayTradingHint}</div>}
+      {hasOneClickOff && !canTrade && <div className="one-click-off" role="status">{dataOnlyHint(chart.symbol)}</div>}
       {isBroker && signIn && <div className="chart-status"><SigningIn signIn={signIn} /></div>}
       {isBroker && !signIn && !isLinked && <div className="chart-status">Waiting for connection</div>}
       {!isBroker && isSecondsTimeframe(chart.timeframe) && <div className="chart-status">Hyperliquid charts start at one minute.</div>}
