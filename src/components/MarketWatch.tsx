@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { canTradeSymbol, dataOnlyHint, feedSymbol, isBrokerSymbol, type FeedSymbol } from '../../shared/feeds';
 import type { AccountSignIn, SymbolSpec } from '../../shared/protocol';
 import { newOrder, showSymbol, toggleDepth } from '../lib/commands';
@@ -411,6 +411,17 @@ function WatchlistBar({ editing, onEdit, onAddSymbol }: WatchlistBarProps) {
   );
 }
 
+// The newest quote's time names the panel (its accessible label). Reading it here keeps the tick
+// stream from re-rendering the watchlist, its rows and the search field.
+function MarketWatchPanel({ children }: { children: ReactNode }) {
+  const time = useStore(session, (state) => {
+    let latest = 0;
+    for (const name in state.ticks) latest = Math.max(latest, state.ticks[name].time);
+    return latest;
+  });
+  return <Panel title={`Market Watch: ${time ? formatClock(time) : '--:--:--'}`}>{children}</Panel>;
+}
+
 export function MarketWatch() {
   const list = useActiveWatchlist();
   const lists = useStore(watchlists, (state) => state.lists);
@@ -425,7 +436,6 @@ export function MarketWatch() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const search = useRef<SymbolSearch>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const time = useStore(session, (state) => Math.max(0, ...Object.values(state.ticks).map((tick) => tick.time)));
   const symbolCount = useMemo(() => Object.keys(all).length, [all]);
   const rows = rowsOf(list, all);
   const specs = watchedSpecs(list, all);
@@ -537,7 +547,7 @@ export function MarketWatch() {
   };
 
   return (
-    <Panel title={`Market Watch: ${time ? formatClock(time) : '--:--:--'}`}>
+    <MarketWatchPanel>
       <WatchlistBar editing={editing} onEdit={setEditing} onAddSymbol={() => { setTab('Symbols'); requestAnimationFrame(() => search.current?.focus()); }} />
       {tab === 'Symbols' ? (
         <div
@@ -587,6 +597,6 @@ export function MarketWatch() {
       <div className="pane-foot">
         <Segments label="Watchlist view" value={tab} height={26} options={tabs.map((name) => ({ key: name, label: name }))} onChange={setTab} />
       </div>
-    </Panel>
+    </MarketWatchPanel>
   );
 }

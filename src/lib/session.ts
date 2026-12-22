@@ -281,12 +281,43 @@ function announceOrderFills(previous: SessionState, orders: Order[], positions: 
   else if (closed) playSound('click');
 }
 
+// Quotes arrive many times a second, for every symbol on screen. A burst is folded into one store
+// update every frame (like the data feeds' quotes), so a long watchlist or a wall of charts does
+// not re-render the terminal once per tick.
+const TICK_BATCH_MS = 16;
+let pendingTicks = new Map<string, Tick>();
+let tickTimer: ReturnType<typeof setTimeout> | undefined;
+
+function flushTicks(): void {
+  tickTimer = undefined;
+  const batch = pendingTicks;
+  pendingTicks = new Map();
+  if (!batch.size) return;
+  session.set((state) => {
+    const ticks = { ...state.ticks };
+    const directions = { ...state.directions };
+    let isChanged = false;
+    for (const tick of batch.values()) {
+      const previous = ticks[tick.symbol];
+      if (previous && previous.bid === tick.bid && previous.ask === tick.ask && previous.last === tick.last && previous.time === tick.time) continue;
+      directions[tick.symbol] = !previous || previous.bid === tick.bid ? directions[tick.symbol] ?? 'flat' : tick.bid > previous.bid ? 'up' : 'down';
+      ticks[tick.symbol] = tick;
+      isChanged = true;
+    }
+    return isChanged ? { ticks, directions } : {};
+  });
+}
+
 export function startSession(): void {
   terminal.on('accounts', (accounts) => session.set({ accounts, hasListedAccounts: true, profileId: accounts.find((profile) => profile.isActive)?.id ?? null }));
   terminal.on('accountChanged', ({ id }) => {
     if (id === null) {
       contextVersion++;
       refreshWork = undefined;
+      // Quotes of the account being left must not land on the next one.
+      pendingTicks = new Map();
+      clearTimeout(tickTimer);
+      tickTimer = undefined;
       session.set({ extraSymbols: [], profileId: null, account: null, status: null, orders: [], positions: [], symbols: {}, ticks: {}, directions: {} });
     } else session.set({ profileId: id });
   });
@@ -307,14 +338,8 @@ export function startSession(): void {
   });
   terminal.on('tick', (tick) => {
     checkPriceAlerts(tick, session.get().profileId);
-    session.set((state) => {
-      const previous = state.ticks[tick.symbol];
-      const direction: Direction = !previous || previous.bid === tick.bid ? state.directions[tick.symbol] ?? 'flat' : tick.bid > previous.bid ? 'up' : 'down';
-      return {
-        ticks: { ...state.ticks, [tick.symbol]: tick },
-        directions: { ...state.directions, [tick.symbol]: direction },
-      };
-    });
+    pendingTicks.set(tick.symbol, tick);
+    tickTimer ??= setTimeout(flushTicks, TICK_BATCH_MS);
   });
   terminal.on('trade', (trade) => {
     announceOrderFills(session.get(), trade.orders, trade.positions);

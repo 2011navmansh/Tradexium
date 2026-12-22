@@ -49,12 +49,14 @@ interface ChartCellProps {
   isActive: boolean;
   isOutlined: boolean;
   isLinkShown: boolean;
+  // False while the chart's page is hidden: background charts then paint nothing either.
+  isShown: boolean;
 }
 
 // Every chart stays a keyed child of the chart area, whatever tab or slot shows it, so switching
 // tabs or layouts never remounts a chart or reloads its history. Charts not on screen keep the
 // full size, hidden, as background charts always have.
-function ChartCell({ chart, rect, isLite, isActive, isOutlined, isLinkShown }: ChartCellProps) {
+function ChartCell({ chart, rect, isLite, isActive, isOutlined, isLinkShown, isShown }: ChartCellProps) {
   const group = linkGroups.find((candidate) => candidate.key === chart.linkGroup);
   const classes = ['chart-cell', !rect && 'is-background', isOutlined && 'is-active', rect && rect.left < 1e-6 && 'is-left', rect && rect.top < 1e-6 && 'is-top'].filter(Boolean).join(' ');
   return (
@@ -70,7 +72,7 @@ function ChartCell({ chart, rect, isLite, isActive, isOutlined, isLinkShown }: C
         setChartSymbol(chart.id, symbol);
       }}
     >
-      <ChartWindow chart={chart} isActive={isActive} isLite={isLite} />
+      <ChartWindow chart={chart} isActive={isActive} isLite={isLite} isShown={isShown && !!rect} />
       {rect && isLinkShown && (
         <button
           type="button"
@@ -149,12 +151,14 @@ interface ChartLayoutProps {
   tabs: readonly ChartTab[];
   tab: ChartTab | undefined;
   isLite?: boolean;
+  // False while the area's page is hidden (another page is open): no chart paints.
+  isShown?: boolean;
   children?: ReactNode;
 }
 
 // A tab's charts in its layout, with the dividers between them: the main window's chart area, or a
 // popped-out tab's window.
-export function ChartLayout({ tabs, tab, isLite = false, children }: ChartLayoutProps) {
+export function ChartLayout({ tabs, tab, isLite = false, isShown = true, children }: ChartLayoutProps) {
   const charts = useStore(workspace, (state) => state.charts);
   const isMaximized = useStore(workspace, (state) => state.isChartMaximized);
   const [draft, setDraft] = useState<ResizeDraft | null>(null);
@@ -209,6 +213,7 @@ export function ChartLayout({ tabs, tab, isLite = false, children }: ChartLayout
           isActive={chart.id === activeId}
           isOutlined={chart.id === activeId && isMultiChart && !isMaximizedShown}
           isLinkShown={isLinkShown}
+          isShown={isShown}
         />
       ))}
       {dividers.map((divider) => (
@@ -376,7 +381,7 @@ export function TabBar() {
   );
 }
 
-export function ChartWorkspace() {
+export function ChartWorkspace({ isShown = true }: { isShown?: boolean }) {
   const tabs = useStore(workspace, marketTabs);
   const activeId = useStore(workspace, (state) => activeTab(state)?.id);
   const replayTabId = useStore(replay, (state) => state.session?.tabId);
@@ -402,7 +407,7 @@ export function ChartWorkspace() {
     >
       <div ref={body} className={`chart-body${isRailShown ? ' has-rail' : ''}`}>
         {isRailShown && docked.length > 0 && <DrawingRail overlay={body} />}
-        <ChartLayout tabs={docked} tab={tab}>
+        <ChartLayout tabs={docked} tab={tab} isShown={isShown}>
           {!tabs.length && (
             <div className="stage-empty">
               <h2 className="h2">No charts open</h2>

@@ -544,7 +544,7 @@ export function TradeAssistant() {
   const isReplaying = useIsReplayingChart(chart?.id);
   // On a chart in the running backtest the assistant trades the backtest's simulated account.
   const isBacktesting = useIsBacktestingChart(chart?.id);
-  const venue = useVenue(isBacktesting);
+  const venue = useVenue(isBacktesting, symbol);
   const isDataOnly = !canTradeSymbol(symbol);
   const canTrade = venue.canTrade && !isDataOnly && (!isReplaying || isBacktesting);
   const [outcome, setOutcome] = useState<Outcome | null>(null);

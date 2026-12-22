@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { BulkOutcome, BulkRequest, RiskOrderOutcome, RiskOrderRequest } from '../../shared/automation';
-import type { Account, Order, Position, TradeRequest, TradeResult } from '../../shared/protocol';
+import type { Account, Order, Position, Tick, TradeRequest, TradeResult } from '../../shared/protocol';
 import { automation, placeRiskOrder, runBulkTrades } from './automation';
 import { backtest, backtestBulk, backtestRiskOrder, backtestTrade, backtestView, useActiveBacktest } from './backtest/runtime';
 import { closePosition, sendOrder, session } from './session';
@@ -53,16 +53,23 @@ const backtestActions = {
 };
 
 // The backtest when `isBacktesting` (the chart, or the active chart, takes part in it), else the
-// live account. Both are read every render so the hooks stay in order.
-export function useVenue(isBacktesting: boolean): Venue {
+// live account. Both are read every render so the hooks stay in order. `symbol` is the one market
+// the caller shows: only its quote moves the venue, so a tick anywhere else re-renders nothing.
+export function useVenue(isBacktesting: boolean, symbol?: string): Venue {
   const account = useStore(session, (state) => state.account);
   const orders = useStore(session, (state) => state.orders);
   const positions = useStore(session, (state) => state.positions);
-  const ticks = useStore(session, (state) => state.ticks);
+  const selected = useStore(session, (state) => (isBacktesting ? undefined : symbol === undefined ? state.ticks : state.ticks[symbol]));
   const isLiveTradable = useStore(session, (state) => !!state.account && state.status?.isTradeAllowed === true && state.status?.capabilities?.trading === true && state.link.state === 'open');
   const view = useStore(backtest, backtestView);
   const isStarting = useStore(backtest, (state) => state.isStarting);
   const name = useActiveBacktest()?.name;
+  const ticks = useMemo<Readonly<Record<string, VenueQuote>>>(() => {
+    // No symbol given: the whole book, as before. With one: a record holding just that quote.
+    if (symbol === undefined) return (selected ?? noQuotes) as Readonly<Record<string, VenueQuote>>;
+    const tick = selected as Tick | undefined;
+    return tick ? { [symbol]: tick } : noQuotes;
+  }, [symbol, selected]);
   const live = useMemo<Venue>(() => ({ kind: 'live', label: account ? `${account.login} on ${account.server}` : 'No account', canTrade: isLiveTradable, account, orders, positions, quotes: ticks, ...liveActions }), [account, orders, positions, ticks, isLiveTradable]);
   const simulated = useMemo<Venue>(() => ({
     kind: 'backtest',

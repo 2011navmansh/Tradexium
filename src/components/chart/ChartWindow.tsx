@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { defaultSettings, MeridianChart, type ChartSettings, type MeridianHover, type MeridianPriceLine, type SerializedDrawing } from '@meridian/charts';
 import { chartInstance, registerChart } from '../../lib/chart-instances';
 import { attachDrawingTools } from '../../lib/drawing-tools';
@@ -41,6 +41,29 @@ interface ChartWindowProps {
   isActive: boolean;
   // A Lite pop-out: the chart alone, with no drawing tools or trading panels.
   isLite?: boolean;
+  // False on another workspace tab or another page: the chart stays live but paints nothing.
+  isShown?: boolean;
+}
+
+interface ChartQuoteLinesProps {
+  controller: MeridianChart | null;
+  symbol: string;
+  isBroker: boolean;
+  isHistorical: boolean;
+}
+
+// The live ask and bid lines on their own. Subscribed inside the window, a quote re-rendered the
+// whole chart cell (its overlay, one-click panel, status and every effect) once per tick.
+function ChartQuoteLines({ controller, symbol, isBroker, isHistorical }: ChartQuoteLinesProps) {
+  const brokerTick = useStore(session, (state) => (isBroker ? state.ticks[symbol] : undefined));
+  const feedQuote = useStore(feedSymbols, (state) => (isBroker ? undefined : state.quotes[symbol]));
+  const ask = isBroker ? brokerTick?.ask ?? 0 : feedQuote?.ask ?? 0;
+  const bid = isBroker ? brokerTick?.bid ?? 0 : feedQuote?.bid ?? 0;
+  useEffect(() => {
+    controller?.setAskPrice(isHistorical ? null : ask || null);
+    controller?.setBidPrice(isHistorical ? null : bid || null);
+  }, [controller, ask, bid, isHistorical]);
+  return null;
 }
 
 const sameIndicators = (left: readonly IndicatorConfig[], right: readonly IndicatorConfig[]) => JSON.stringify(left) === JSON.stringify(right);
@@ -76,7 +99,9 @@ const descriptionOf = (symbol: string) => session.get().symbols[symbol]?.descrip
 
 const sameSettings = (left: ChartSettings | undefined, right: ChartSettings | undefined) => JSON.stringify(left ?? defaultSettings) === JSON.stringify(right ?? defaultSettings);
 
-export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProps) {
+// Memoized: a chart cell is left alone by renders that change nothing on this chart (panel
+// resizes, layout dividers, dialogs), which otherwise re-rendered every chart window on screen.
+export const ChartWindow = memo(function ChartWindow({ chart, isActive, isLite = false, isShown = true }: ChartWindowProps) {
   const container = useRef<HTMLDivElement>(null);
   const cell = useRef<HTMLDivElement>(null);
   const look = useStore(workspace, (state) => state.look);
@@ -100,12 +125,6 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   const isBroker = isBrokerSymbol(chart.symbol);
   const spec = useStore(session, (state) => state.symbols[chart.symbol]);
   const listing = useStore(feedSymbols, (state) => state.symbols[chart.symbol]);
-  const brokerAsk = useStore(session, (state) => state.ticks[chart.symbol]?.ask ?? 0);
-  const feedAsk = useStore(feedSymbols, (state) => state.quotes[chart.symbol]?.ask ?? 0);
-  const ask = isBroker ? brokerAsk : feedAsk;
-  const brokerBid = useStore(session, (state) => state.ticks[chart.symbol]?.bid ?? 0);
-  const feedBid = useStore(feedSymbols, (state) => state.quotes[chart.symbol]?.bid ?? 0);
-  const bid = isBroker ? brokerBid : feedBid;
   const digits = spec?.digits ?? listing?.digits ?? 5;
   const description = spec?.description ?? listing?.description;
   const clockOffsetMs = useStore(session, (state) => (isBroker ? (state.account?.utcOffsetSeconds ?? 0) * 1000 : 0));
@@ -113,6 +132,8 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   activeRef.current = isActive;
   const liteRef = useRef(isLite);
   liteRef.current = isLite;
+  const isShownRef = useRef(isShown);
+  isShownRef.current = isShown;
   const chartRef = useRef(chart);
   chartRef.current = chart;
   const shared = useStore(symbolDrawings, (state) => drawingsForSymbol(state, chart.symbol));
@@ -157,6 +178,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       isVolumeShown: current.isVolumeShown,
       // The layout's one rail (`DrawingRail`) drives every chart; charts show none of their own.
       isDrawingToolbarShown: false,
+      isShown: isShownRef.current,
       digits: symbolDigits(current.symbol),
       settings: current.settings,
       drawingTemplates: drawingTemplateStore,
@@ -266,6 +288,12 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
     engine.setDrawingTools({ tool: null, cursor: 'cross', isLocked: true });
   }, [instance, chart.id, isLite]);
 
+  // Another workspace tab or another page: the engine keeps its bars and studies current without
+  // painting a frame nobody sees.
+  useEffect(() => {
+    instance?.setIsShown(isShown);
+  }, [instance, isShown]);
+
   // Settings apply while the chart still waits for its bars too, such as an import made offline.
   useEffect(() => {
     const engine = chartInstance(chart.id);
@@ -350,10 +378,6 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
   // The ask and bid price lines follow the live quotes. A replay or backtest has no live quote, so
   // the bid line falls back to where its latest bar closed.
   const isHistorical = isReplaying || isBacktesting;
-  useEffect(() => {
-    instance?.setAskPrice(isHistorical ? null : ask || null);
-    instance?.setBidPrice(isHistorical ? null : bid || null);
-  }, [instance, ask, bid, isHistorical]);
   useEffect(() => void requireSymbols([chart.symbol]), [chart.symbol]);
   // A backtest marks its trades on the bars they opened and closed in.
   useEffect(() => {
@@ -408,6 +432,7 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       onMouseDown={() => focusChart(chart.id)}
     >
       <div className="chart-canvas" ref={container} data-tool={tool} />
+      <ChartQuoteLines controller={instance} symbol={chart.symbol} isBroker={isBroker} isHistorical={isHistorical} />
       <ChartLoading visible={isLoading} />
       <ChartStatus chartId={chart.id} isActive={isActive} isBacktesting={isBacktesting} />
       {isBacktesting && <TradeMarks controller={instance} symbol={chart.symbol} />}
@@ -423,4 +448,4 @@ export function ChartWindow({ chart, isActive, isLite = false }: ChartWindowProp
       {isBroker && !signIn && isLinked && isCollectingTicks && <div className="chart-status">Building {chart.timeframe} bars from live quotes. Seconds charts start when Tradexium receives the symbol's first quotes.</div>}
     </div>
   );
-}
+});

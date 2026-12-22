@@ -26,6 +26,11 @@ export class TimeScale {
     return this.times.length - 1;
   }
 
+  // The bar times in index order, for reading without copying.
+  get timeValues(): readonly number[] {
+    return this.times;
+  }
+
   // `added` bars were prepended (older history); the view stays on the same bars.
   setTimes(times: number[], interval: number, added = 0): void {
     const isFirst = this.times.length === 0;

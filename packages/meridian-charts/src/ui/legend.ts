@@ -56,7 +56,12 @@ export class Legend {
       const span = holder.children[index] as HTMLElement | undefined;
       if (!span) return;
       if (span.textContent !== value.text) span.textContent = value.text;
-      span.style.color = value.color;
+      // The style property normalises colours, so the asked-for colour is remembered to skip the
+      // DOM write when nothing changed (the legend is filled on every frame).
+      if (span.dataset.color !== value.color) {
+        span.dataset.color = value.color;
+        span.style.color = value.color;
+      }
     });
   }
 

@@ -86,7 +86,7 @@ interface QuickTicketProps {
 // Sell and Buy at market with the volume between them. It is only on screen while One-click is
 // on, which the person agreed to once.
 function QuickTicket({ symbol, isOff }: QuickTicketProps) {
-  const venue = useVenue(false);
+  const venue = useVenue(false, symbol);
   const tick = venue.quotes[symbol];
   const spec = useStore(session, (state) => state.symbols[symbol]);
   const digits = spec?.digits ?? 5;

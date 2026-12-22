@@ -403,7 +403,14 @@ function withoutAccountTrading(state: WorkspaceState): WorkspaceState {
 
 export const workspace = new Store<WorkspaceState>(initialState(), withoutTrading);
 
-workspace.subscribe(() => {
+// A divider drag, a typed field or a picked setting changes the workspace many times a second, and
+// stringifying and storing the whole workspace on every change blocked a frame each time. Changes
+// are folded into one write shortly after the last of them, and flushed when the page goes away.
+const SAVE_DELAY_MS = 250;
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+function saveWorkspace(): void {
+  saveTimer = undefined;
   const state = workspace.get();
   const { dialog, depthSymbol, tool, isChartMaximized, isBacktestMode, ...persisted } = state;
   persisted.profiles = state.profiles.map((profile) => profile.name === state.activeProfile ? captureProfile(state, profile.name) : profile);
@@ -412,7 +419,24 @@ workspace.subscribe(() => {
   } catch {
     // Persisting the profile is a convenience; the terminal works without it.
   }
+}
+
+// Writes a change still waiting for its timer, as when the window is closing or reloading.
+export function flushWorkspaceSave(): void {
+  if (saveTimer === undefined) return;
+  clearTimeout(saveTimer);
+  saveWorkspace();
+}
+
+workspace.subscribe(() => {
+  if (saveTimer === undefined) saveTimer = setTimeout(saveWorkspace, SAVE_DELAY_MS);
 });
+
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('pagehide', flushWorkspaceSave);
+  window.addEventListener('beforeunload', flushWorkspaceSave);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushWorkspaceSave(); });
+}
 
 // The tabs the account in use can show.
 export function marketTabs(state: WorkspaceState): ChartTab[] {

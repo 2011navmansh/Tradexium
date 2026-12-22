@@ -49,7 +49,10 @@ import { AgentHost } from './agent-host';
 import { fetchSource } from './agent-sources';
 import type { AgentEvents, AgentMethod, AgentToolCall } from '../shared/agent';
 import { AgentMcpServer, agentMcpDefaultPort, claudeAddCommand, loadAgentMcpConfig } from './agent-mcp';
+import { applyWindowsGpuPreference, preferHighPerformanceGpu, type GpuAdapter } from './gpu';
 
+// Before anything is created: on a dual-GPU machine the charts run on the dedicated adapter.
+preferHighPerformanceGpu(app.commandLine);
 migrateLegacyProfile();
 
 const devUrl = process.env.TRADEXIUM_DEV_URL;
@@ -189,6 +192,23 @@ async function startAgentServer(): Promise<void> {
 function journal(message: string, source = 'Terminal'): void {
   const entry: JournalEntry = { time: Date.now(), source, message };
   send('journal', entry);
+}
+
+// Windows keeps its own per-app GPU choice beside Chromium's; when the machine has a dedicated
+// adapter beside the integrated one, Tradexium asks for the dedicated one there too, once, so
+// nobody has to change the Windows graphics settings or the NVIDIA Control Panel for it.
+async function applyGpuPreference(): Promise<void> {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  try {
+    const info = await app.getGPUInfo('complete') as { gpuDevice?: GpuAdapter[] };
+    const outcome = await applyWindowsGpuPreference(process.execPath, info.gpuDevice ?? []);
+    if (outcome !== 'applied') return;
+    // Said once the window listens, or the line would land before the renderer subscribed.
+    if (window && window.webContents.isLoading()) await new Promise<void>((resolve) => window?.webContents.once('did-finish-load', () => resolve()));
+    journal('Graphics preference set to high performance: Tradexium runs its charts on the dedicated GPU.', 'Graphics');
+  } catch {
+    // Reading the GPU list is a courtesy; the Chromium switch above already asks for the dedicated adapter.
+  }
 }
 
 async function applySettings(): Promise<void> {
@@ -794,12 +814,15 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.whenReady().then(async () => {
     installMenu();
-    settings = await loadSettings();
-    await zoom.load();
-    await windowBounds.load();
-    await device.load();
-    try { accounts = await loadAccounts(); }
-    catch { journal('Saved accounts could not be loaded. Log in manually.', 'Accounts'); }
+    // The small files the window needs are read side by side: each is a few milliseconds, and one
+    // after another they held the window back for no reason.
+    await Promise.all([
+      loadSettings().then((loaded) => { settings = loaded; }),
+      zoom.load(),
+      windowBounds.load(),
+      device.load(),
+      loadAccounts().then((loaded) => { accounts = loaded; }, () => journal('Saved accounts could not be loaded. Log in manually.', 'Accounts')),
+    ]);
     const journalingSession = session.fromPartition('journaling');
     journaling = new JournalingService({
       file: path.join(app.getPath('userData'), 'journaling.json'),
@@ -840,6 +863,7 @@ if (!app.requestSingleInstanceLock()) {
     if (automatic) setSignIn({ ...profileTarget(automatic), state: 'signing-in' });
     const announced = signIn;
     createWindow();
+    void applyGpuPreference();
     await applySettings();
     if (automatic) {
       try {

@@ -216,7 +216,7 @@ export function App() {
         <h1 className="sr-only">{isWeb ? 'Tradexium Charts' : 'Tradexium'}</h1>
         {mode === 'trade' && <TradeHeader />}
         <div className="stage-body">
-          <ChartWorkspace />
+          <ChartWorkspace isShown={isTrading} />
           {isTrading && <Toolbar />}
           {isTrading && mode !== 'backtest' && <OutcomeBanner />}
           <div className="stage-notices">

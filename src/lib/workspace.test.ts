@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultSettings } from '@meridian/charts';
 import { makeTab } from './chart-tabs';
-import { activeTab, applyChartSettingsToAll, listedPages, closeChart, closeTab, loadProfile, marketTabs, makeChart, openChart, openDialog, openTab, toggleAnalysisMode, removeProfile, saveProfile, setChartSymbol, setMarket, setChartTimeframe, setLinkGroup, setTabLayout, toggleLayoutSync, updateActiveChart, workspace } from './workspace';
+import { activeTab, applyChartSettingsToAll, flushWorkspaceSave, listedPages, closeChart, closeTab, loadProfile, marketTabs, makeChart, openChart, openDialog, openTab, toggleAnalysisMode, removeProfile, saveProfile, setChartSymbol, setMarket, setChartTimeframe, setLinkGroup, setTabLayout, toggleLayoutSync, updateActiveChart, workspace } from './workspace';
 
 test('profile switches retain current edits and persist them without transient UI state', () => {
   const writes = new Map<string, string>();
@@ -19,6 +19,8 @@ test('profile switches retain current edits and persist them without transient U
   assert.equal(workspace.get().charts[0].timeframe, 'M5');
   loadProfile('New York');
   assert.equal(workspace.get().charts[0].timeframe, 'H4');
+  // Saving is folded into one write shortly after the last change; flush it as a closing window does.
+  flushWorkspaceSave();
   const persisted = JSON.parse(writes.get('tradexium.workspace.v1')!);
   assert.equal(persisted.profiles.find((profile: { name: string }) => profile.name === 'New York').charts[0].timeframe, 'H4');
   assert.equal('dialog' in persisted, false);
@@ -28,6 +30,7 @@ test('profile switches retain current edits and persist them without transient U
   assert.equal(workspace.get().profiles.some((profile) => profile.name === 'London'), false);
   closeChart(workspace.get().charts[0].id);
   assert.equal(workspace.get().charts.length, 0);
+  flushWorkspaceSave();
   assert.equal(JSON.parse(writes.get('tradexium.workspace.v1')!).charts.length, 0);
   delete (globalThis as { localStorage?: unknown }).localStorage;
 });

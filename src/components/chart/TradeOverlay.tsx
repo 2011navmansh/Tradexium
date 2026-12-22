@@ -87,7 +87,7 @@ interface TradeOverlayProps {
 
 export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, isBacktesting }: TradeOverlayProps) {
   const view = useSurface();
-  const venue = useVenue(isBacktesting);
+  const venue = useVenue(isBacktesting, symbol);
   const tool = useStore(workspace, (state) => state.tool);
   const tick = venue.quotes[symbol];
   const spec = useStore(session, (state) => state.symbols[symbol]);
@@ -222,7 +222,6 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
       label: `${draft.side === 'buy' ? 'Buy' : 'Sell'} ${draft.kind === 'market' ? 'market' : draft.kind} ${formatVolume(draft.volume)}`,
       isDraggable: draft.kind !== 'market', group: 'draft',
       ...(draft.kind === 'market' ? {} : { onMove: (value: number) => orderDraft.set({ price: value }) }),
-      onNudge: (value: number) => orderDraft.set({ price: value }),
       title: 'The order window draft on this chart',
       moneyAt: moneyPerUnit === null ? undefined : (price: number) => moneyAt(draft.side, entry, draft.volume, price, moneyPerUnit),
       ghosts: [
@@ -323,7 +322,6 @@ export function TradeOverlay({ chart: controller, symbol, digits, isReplaying, i
           : undefined) : undefined,
       closeLabel: kind === 'price' ? `Cancel order #${order.ticket}` : kind === 'sl' ? 'Remove stop loss' : 'Remove take profit',
       ghosts: kind === 'price' && canTrade && !isOrderWindowOpen ? (['sl', 'tp'] as const).filter((level) => level === 'sl' ? !order.sl : !order.tp).map((level) => ({ kind: level, line: modifyOrder(order, level) })) : undefined,
-      onNudge: isOrderWindowOpen || kind !== 'price' ? undefined : (value) => { void venue.sendOrder({ action: 'modify', order: order.ticket, symbol: order.symbol, price: value, sl: order.sl, tp: order.tp, expiration: order.expiration }).then((result) => log(`Order #${order.ticket} price to ${formatPrice(value, digits)}: ${result.isSuccess ? 'done' : result.comment}`, 'Trades')); },
       onDrop: isOrderWindowOpen ? undefined : (value) => {
         const error = validateDrag({ kind, side, price: value, reference: order.priceOpen });
         const apply = async (next: number) => {

@@ -37,6 +37,9 @@ export interface MeridianChartOptions {
   priceStyle?: PriceStyle;
   isGridShown?: boolean;
   isVolumeShown?: boolean;
+  // False while the chart is not on screen (another workspace tab or another page): it keeps its
+  // bars and studies current without painting frames nobody sees.
+  isShown?: boolean;
   isDrawingToolbarShown?: boolean;
   // Price decimals; without them the chart uses the provider's tick size.
   digits?: number;
@@ -267,7 +270,7 @@ interface StudyValue extends LegendValue {
   title: string;
 }
 
-const shownPlots = (output: StudyOutput): StudyPlot[] => output.plots.filter((plot) => !plot.isHidden);
+const shownPlots = (output: StudyOutput): StudyPlot[] => output.plots.some((plot) => plot.isHidden) ? output.plots.filter((plot) => !plot.isHidden) : output.plots;
 
 // A colour input's opacity is edited beside it in the picker, under the input's key plus this.
 const OPACITY_KEY = ':opacity';
@@ -372,6 +375,8 @@ const HISTORY_LIMIT = 100;
 // its speed crosses a 1,500th of the plot, loses half a percent of that speed every millisecond,
 // and rests below a 4,000th. A wheel notch eases in instead of jumping.
 const FRAME_MS = 16;
+// Studies follow the bar in progress at this pace while quotes stream in; the candles follow every tick.
+const LIVE_STUDIES_MS = 100;
 const MAX_MOTION_FRAME_MS = 48;
 const GLIDE_DECAY = 0.995;
 const GLIDE_START = 1500;
@@ -522,6 +527,13 @@ export class MeridianChart {
   private isStayMode = false;
   private isLocked = false;
   private isHidden = false;
+  // Off screen (another tab or page): bars still fold in, but nothing is studied or painted until
+  // the chart is shown again.
+  private isShown = true;
+  private isStaleWhileHidden = false;
+  private studiesTimer?: ReturnType<typeof setTimeout>;
+  private studiesComputedAt = 0;
+  private axisMeasure: { key: string; width: number } | null = null;
   private isApplyingTools = false;
   private favorites = drawingFavorites();
   private draft: Draft | null = null;
@@ -612,6 +624,7 @@ export class MeridianChart {
     this.priceStyle = options.priceStyle ?? 'candles';
     this.isGridShown = options.isGridShown ?? true;
     this.isVolumeShown = options.isVolumeShown ?? false;
+    this.isShown = options.isShown ?? true;
     this.digits = options.digits ?? null;
     if (this.digits !== null) this.precision = this.digits;
     this.pageBars = options.historyBars ?? 2000;
@@ -728,6 +741,7 @@ export class MeridianChart {
     this.stopMotion();
     clearInterval(this.countdownTimer);
     clearTimeout(this.pressTimer);
+    clearTimeout(this.studiesTimer);
     this.unsubscribe?.();
     this.closeDialog?.();
     this.closeMenu?.();
@@ -787,6 +801,27 @@ export class MeridianChart {
   setTitle(title: string): void {
     this.title = title;
     this.invalidate();
+  }
+
+  // Charts on other tabs and pages stay mounted so their bars keep loading and their studies stay
+  // current, but they draw nothing while off screen. Showing one repaints it in the same frame.
+  setIsShown(isShown: boolean): void {
+    if (this.isShown === isShown) return;
+    this.isShown = isShown;
+    if (!isShown) {
+      this.view.cancelAnimationFrame(this.frame);
+      this.frame = 0;
+      this.view.cancelAnimationFrame(this.liveFrame);
+      this.liveFrame = 0;
+      clearTimeout(this.studiesTimer);
+      this.studiesTimer = undefined;
+      return;
+    }
+    if (this.isStaleWhileHidden) {
+      this.isStaleWhileHidden = false;
+      this.recomputeStudies();
+    }
+    this.resize();
   }
 
   setTheme(theme: MeridianTheme): void {
@@ -1609,7 +1644,11 @@ export class MeridianChart {
       if (!bar) return;
       this.barList[index] = bar;
       this.updateDisplayBars();
-      this.recomputeStudies();
+      if (!this.isShown) {
+        this.isStaleWhileHidden = true;
+        return;
+      }
+      this.recomputeStudiesLive();
       this.invalidate();
     });
   }
@@ -1725,7 +1764,31 @@ export class MeridianChart {
   }
 
   private recomputeStudies(): void {
+    clearTimeout(this.studiesTimer);
+    this.studiesTimer = undefined;
+    this.studiesComputedAt = Date.now();
     for (const study of this.studies) this.compute(study);
+  }
+
+  // On a live tick the studies are re-run over the forming bar at most every LIVE_STUDIES_MS: at
+  // quote speed a long series with a few studies cost more than every candle, study line and the
+  // crosshair together. The candles themselves still follow every quote.
+  private recomputeStudiesLive(): void {
+    if (this.studiesTimer !== undefined) return;
+    const elapsed = Date.now() - this.studiesComputedAt;
+    if (elapsed >= LIVE_STUDIES_MS) {
+      this.recomputeStudies();
+      return;
+    }
+    this.studiesTimer = setTimeout(() => {
+      this.studiesTimer = undefined;
+      if (!this.isShown) {
+        this.isStaleWhileHidden = true;
+        return;
+      }
+      this.recomputeStudies();
+      this.invalidate();
+    }, LIVE_STUDIES_MS - Math.max(0, elapsed));
   }
 
   // ── Layout ──────────────────────────────────────────────────────────────
@@ -3596,6 +3659,11 @@ export class MeridianChart {
   // else repaints only that: painting every candle, study and drawing again for each move made the
   // crosshair trail the pointer, on this chart and on every linked chart mirroring it.
   private invalidate(isCrosshairOnly = false): void {
+    if (!this.isShown) {
+      // Off screen nothing is painted; showing the chart repaints it and catches its studies up.
+      if (!isCrosshairOnly) this.isStaleWhileHidden = true;
+      return;
+    }
     if (!isCrosshairOnly) this.isCrosshairFrame = false;
     else if (!this.frame) this.isCrosshairFrame = true;
     if (this.frame) return;
@@ -3698,6 +3766,7 @@ export class MeridianChart {
   }
 
   private render(): void {
+    if (!this.isShown) return;
     this.syncViewBar();
     const ctx = this.context;
     const colors = this.colors();
@@ -3729,7 +3798,8 @@ export class MeridianChart {
     }
     this.settleRequestedView();
 
-    const times = this.barList.map((bar) => bar.time);
+    // The time scale already holds the bar times in index order; reading them costs no copy.
+    const times = this.timeScale.timeValues;
     const ticks = hasBars ? timeTicks(times, from, to, this.timeScale.spacing) : [];
     const timeAxisTop = this.height - TIME_AXIS_HEIGHT;
 
@@ -3860,6 +3930,11 @@ export class MeridianChart {
   }
 
   private measureAxis(): number {
+    // Text measuring is a canvas round trip per label, twice per pane, on every frame. The widest
+    // label only changes when the scale's range or the fonts and precision do.
+    let key = `${this.chartSettings.scaleFontSize}|${this.theme.chart.fontFamily}|${this.precision}`;
+    for (const pane of this.panes) key += `|${pane.id}:${pane.scale.mode}:${pane.scale.base}:${pane.scale.min}:${pane.scale.max}`;
+    if (this.axisMeasure?.key === key) return this.axisMeasure.width;
     const ctx = this.context;
     ctx.font = this.scaleFont();
     let widest = 40;
@@ -3869,7 +3944,9 @@ export class MeridianChart {
         widest = Math.max(widest, ctx.measureText(text).width);
       }
     }
-    return Math.ceil(widest + 18);
+    const width = Math.ceil(widest + 18);
+    this.axisMeasure = { key, width };
+    return width;
   }
 
   private paintSeries(pane: Pane, from: number, to: number): void {

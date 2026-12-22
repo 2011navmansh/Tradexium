@@ -2,7 +2,6 @@ import { useEffect, useState, type PointerEvent as ReactPointerEvent, type RefOb
 import type { MeridianChart } from '@meridian/charts';
 import { formatMoney, formatPrice } from '../../lib/format';
 import { hoverTrade, leaveTrade, togglePinnedTrade } from '../../lib/trade-focus';
-import { NudgeButton } from '../dialogs/TicketParts';
 
 // The draggable price lines the live trade overlay and the backtest overlay draw over a chart.
 
@@ -32,9 +31,6 @@ export interface OverlayLine {
   onClose?: () => void;
   // What the close button does, for its hint; closing a position unless said otherwise.
   closeLabel?: string;
-  // Nudges the level from the label's plus and minus buttons without a drag; the caller sends
-  // the change so the chart and the broker move together.
-  onNudge?: (price: number) => void;
   onMove?: (price: number) => void;
   onDrop?: (price: number) => void;
 }
@@ -69,10 +65,6 @@ interface LineHandleProps {
 export function LineHandle({ line, y, left, width, labelOffset, focus, edit, digits, currency, onStartDrag, onApply, onDiscard }: LineHandleProps) {
   const money = line.moneyAt?.(line.price);
   const group = line.group;
-  // One press walks the level by a whole unit of the instrument (1 for two-digit quotes), ten
-  // steps with Shift; holding a button keeps it stepping and every step is sent at once.
-  const nudgeStep = 10 ** (2 - digits);
-  const nudge = (direction: 1 | -1) => (isBig: boolean) => line.onNudge?.(Number((line.price + direction * (isBig ? nudgeStep * 10 : nudgeStep)).toFixed(digits)));
   // The filled side pill and the tint follow the trade's side: the line's own side field, or the
   // label's leading Buy or Sell when the caller left it out.
   const side = line.side ?? (/^buy/i.test(line.label) ? 'buy' as const : /^sell/i.test(line.label) ? 'sell' as const : null);
@@ -93,11 +85,6 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
     >
       <span className="overlay-rule" />
       <span className="overlay-label" style={{ transform: labelOffset ? `translateY(${labelOffset}px)` : undefined, right: line.labelRight ?? undefined }}>
-        {line.onNudge && (
-          <span className="overlay-nudges" onPointerDown={(event) => event.stopPropagation()}>
-            <NudgeButton glyph="minus" label={`Decrease ${line.label}`} title={`Step ${line.label} down by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(-1)} />
-          </span>
-        )}
         <span className="overlay-chip">
           {side && <b className={`overlay-side is-${side}`}>{side === 'buy' ? 'Buy' : 'Sell'}</b>}
           <svg className="overlay-grip" viewBox="0 0 8 12" aria-hidden="true">
@@ -128,11 +115,6 @@ export function LineHandle({ line, y, left, width, labelOffset, focus, edit, dig
             </span>
           )}
         </span>
-        {line.onNudge && (
-          <span className="overlay-nudges" onPointerDown={(event) => event.stopPropagation()}>
-            <NudgeButton glyph="plus" label={`Increase ${line.label}`} title={`Step ${line.label} up by ${nudgeStep} — hold to keep stepping, Shift for ten steps`} onStep={nudge(1)} />
-          </span>
-        )}
       </span>
     </div>
   );

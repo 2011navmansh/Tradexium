@@ -94,7 +94,7 @@ interface OneClickPanelProps {
 }
 
 export function OneClickPanel({ symbol, digits, isBacktesting }: OneClickPanelProps) {
-  const venue = useVenue(isBacktesting);
+  const venue = useVenue(isBacktesting, symbol);
   const tick = venue.quotes[symbol];
   const spec = useStore(session, (state) => state.symbols[symbol]);
 
