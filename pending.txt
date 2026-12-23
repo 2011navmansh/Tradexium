@@ -1,0 +1,12 @@
+# Pending
+
+Updated: 2026-12-22 (after volume minimum + lot stepper build)
+
+- Exe build: DONE, built from commit dffb483 (Enforce symbol volume minimum and add lot stepper to order ticket).
+  - Installer: C:\Projects\Tradexium\release\Tradexium-Setup-2.5.0.exe
+    - 124,992,943 bytes, SHA-256 673AF05FF2374B4BAD31B4C07F0DE935E6F37A8DCBE1D3C5D978C4294114262F
+  - Unpacked: C:\Projects\Tradexium\release\win-unpacked\Tradexium.exe (250,781,184 bytes, v2.5.0)
+  - asar verified: order ticket volume has -/+ nudge buttons, "Shift for 1 lot" titles, .ow-volume styles, and volume clamping.
+  - Build ran `tsc --noEmit` + `vite build` + electron-builder successfully (build pipeline only; not the test suite).
+  - No pending build. User to test in the app.
+- Git: clean except untracked pending.txt. Branch main, 17 commits ahead of origin (not pushed).

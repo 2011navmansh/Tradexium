@@ -109,3 +109,12 @@
 .account-entry-kind { flex: none; white-space: nowrap; }
 .account-entry-name > :first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .account-entry-name > .account-badge { flex: none; }
+
+/* Desktop-only broker explanation: shown over the sign-in sheet when a server has no web terminal. */
+.mt5-guide-overlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(5, 6, 10, 0.62); backdrop-filter: blur(6px); }
+.mt5-guide { width: min(520px, 100%); padding: 22px 24px 20px; border-radius: calc(18px * var(--rs)); background: var(--surface-2, #16181f); border: 1px solid var(--line, rgba(255, 255, 255, 0.12)); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); color: var(--label, #eef0f5); }
+.mt5-guide h2 { margin: 0 0 8px; font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+.mt5-guide-lead { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: var(--label2, #aab0bd); }
+.mt5-guide-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 9px; font-size: 13px; line-height: 1.5; color: var(--label2, #aab0bd); }
+.mt5-guide-steps b { color: var(--label, #eef0f5); font-weight: 600; }
+.mt5-guide-foot { display: flex; justify-content: flex-end; margin-top: 18px; }

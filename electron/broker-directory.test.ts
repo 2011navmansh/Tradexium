@@ -5,7 +5,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { BrokerDirectory, brokerDomains, candidateTerminals, rankServers } from './broker-directory';
 import { knownTerminals } from './known-terminals';
+import type { DirectoryCompany } from './mt5-server-directory';
 import { registrableDomain } from './mt5-web-discovery';
+import { isMt5Required, mt5RequiredPrefix } from '../shared/protocol';
 
 const page = (broker: string, servers: string[]) => `<script>window.__terminal_params = {"broker":{"name":"${broker}"},"servers":[${servers.map((server) => `{"server":"${server}","type":"real"}`).join(',')}]};</script>`;
 
@@ -21,7 +23,11 @@ function fakeFetch(pages: Record<string, string>, calls: string[] = [], challeng
   }) as typeof fetch;
 }
 
-const directory = async (pages: Record<string, string>, calls?: string[]) => new BrokerDirectory(await mkdtemp(path.join(tmpdir(), 'brokers-')), fakeFetch(pages, calls));
+const directory = async (pages: Record<string, string>, calls?: string[], directoryServers: DirectoryCompany[] = []) => new BrokerDirectory(
+  await mkdtemp(path.join(tmpdir(), 'brokers-')),
+  fakeFetch(pages, calls),
+  { searchDirectory: async () => directoryServers, probeWebSocket: async () => false },
+);
 
 test('server names map to plausible broker domains and access-server hosts', () => {
   assert.deepEqual(brokerDomains('ICMarketsSC-Demo'), ['icmarketssc.com', 'icmarkets.com']);
@@ -130,7 +136,7 @@ test('a server the broker routes to a shared host resolves there as known but un
 });
 
 test('when only bot-checked hosts answer, the failure names the bot check', async () => {
-  const brokers = new BrokerDirectory(await mkdtemp(path.join(tmpdir(), 'brokers-')), fakeFetch({}, [], ['webtrader.acme.com']));
+  const brokers = new BrokerDirectory(await mkdtemp(path.join(tmpdir(), 'brokers-')), fakeFetch({}, [], ['webtrader.acme.com']), { searchDirectory: async () => [], probeWebSocket: async () => false });
   await assert.rejects(brokers.resolve('Acme-Demo'), /webtrader\.acme\.com is protected by a Cloudflare bot check/);
 });
 
@@ -150,7 +156,7 @@ test('an exact match returns before slow sibling probes and cancels them', { tim
     signals.push(signal);
     return new Promise<Response>((_resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
   }) as typeof fetch;
-  const brokers = new BrokerDirectory(await mkdtemp(path.join(tmpdir(), 'brokers-')), fetchPage);
+  const brokers = new BrokerDirectory(await mkdtemp(path.join(tmpdir(), 'brokers-')), fetchPage, { searchDirectory: async () => [], probeWebSocket: async () => false });
   const started = performance.now();
   const result = await brokers.resolve('Acme-Live');
   t.diagnostic(`Exact-match lookup with stalled siblings: ${(performance.now() - started).toFixed(2)} ms`);
@@ -158,4 +164,48 @@ test('an exact match returns before slow sibling probes and cancels them', { tim
   assert.equal(result.webUrl, 'https://webterminal.acme.com/terminal');
   assert.equal(signals.length, 9);
   assert.ok(signals.every((signal) => signal.aborted));
+});
+
+const zumServer = (server: string, access: string[]): DirectoryCompany[] => [{ company: 'Zum FX Ltd', servers: [{ server, company: 'Zum FX Ltd', site: 'www.zum.example', access, isDemo: false }] }];
+
+test('a directory server whose access point speaks the web terminal resolves without guessing hosts', async () => {
+  const calls: string[] = [];
+  const brokers = new BrokerDirectory(
+    await mkdtemp(path.join(tmpdir(), 'brokers-')),
+    fakeFetch({}, calls),
+    { searchDirectory: async () => zumServer('ZumFX-Server', ['203.0.113.9:1950', '203.0.113.9:443']), probeWebSocket: async (endpoint) => endpoint === 'wss://203.0.113.9/terminal' },
+  );
+  const resolved = await brokers.resolve('ZumFX-Server');
+  assert.deepEqual(resolved, { server: 'ZumFX-Server', broker: 'Zum FX Ltd', webUrl: 'https://203.0.113.9:443/terminal', webEndpoint: 'wss://203.0.113.9/terminal', isListed: true, source: 'directory' });
+  assert.deepEqual(calls, [], 'no guessed broker host is probed when the directory has the server');
+});
+
+test('a directory server that only accepts desktop terminals fails with the marker that opens the guide', async () => {
+  const brokers = await directory({}, [], zumServer('ZumFX-Server', ['203.0.113.9:443', '203.0.113.9:1950']));
+  const error = await brokers.resolve('ZumFX-Server').then(() => null, (reason: Error) => reason);
+  assert.ok(error);
+  assert.ok(isMt5Required(error.message));
+  assert.match(error.message, /Zum FX Ltd \(ZumFX-Server\) has no MT5 web terminal/);
+  assert.equal(error.message.startsWith(mt5RequiredPrefix), true);
+});
+
+test('a listed brand sibling never lends its access point to another server name and still opens the guide', async () => {
+  const brokers = await directory({}, [], zumServer('ZumFX-Server', ['203.0.113.9:443']));
+  await assert.rejects(brokers.resolve('ZumFX-Limited'), (error: Error) => isMt5Required(error.message) && /ZumFX-Server/.test(error.message));
+  await assert.rejects(brokers.resolve('ZumFX-Other'), (error: Error) => isMt5Required(error.message) && /ZumFX-Server/.test(error.message));
+});
+
+test('a brand sibling with a routeable access point is not returned for a server the directory does not list', async () => {
+  const brokers = new BrokerDirectory(
+    await mkdtemp(path.join(tmpdir(), 'brokers-')),
+    fakeFetch({}),
+    { searchDirectory: async () => zumServer('ZumFX-Server', ['203.0.113.9:443']), probeWebSocket: async () => true },
+  );
+  await assert.rejects(brokers.resolve('ZumFX-Limited'), /Could not find/);
+});
+
+test('search merges MetaQuotes directory servers with broker details', async () => {
+  const brokers = await directory({}, [], zumServer('ZumFX-Server', ['203.0.113.9:443']));
+  const found = await brokers.search('zumfx');
+  assert.deepEqual(found[0], { server: 'ZumFX-Server', broker: 'Zum FX Ltd', type: '' });
 });

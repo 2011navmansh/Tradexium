@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { serverSources, type BrokerServer, type ResolvedServer } from '../../../shared/protocol';
+import { isMt5Required, serverSources, visibleServerError, type BrokerServer, type ResolvedServer } from '../../../shared/protocol';
 import { terminal } from '../../lib/session';
 import { Glyph } from '../ui/Glyph';
 
@@ -83,8 +83,9 @@ export function useServerSearch(initialServer: string, initialEndpoint: string):
       setDetection({ state: 'found', resolved });
     } catch (error) {
       if (id !== attempt.current) return;
-      setDetection({ state: 'failed', server: name, message: (error as Error).message });
-      setIsAdvanced(true);
+      const message = (error as Error).message;
+      setDetection({ state: 'failed', server: name, message });
+      if (!isMt5Required(message)) setIsAdvanced(true);
     }
   };
 
@@ -198,7 +199,7 @@ export function ServerField({ search, isDisabled }: ServerFieldProps) {
       )}
       {hasNoResults && <p className="server-none">No server matches. Check the name in the email your broker sent, or enter the web trading address under Advanced.</p>}
       {search.listError && !picked && <p className="server-none">{search.listError}</p>}
-      {detection.state === 'failed' && <p className="server-none is-bad" role="alert">{detection.message}</p>}
+      {detection.state === 'failed' && <p className="server-none is-bad" role="alert">{visibleServerError(detection.message)}</p>}
       {detection.state === 'found' && isTrusted(detection.resolved) && !detection.resolved.isListed && (
         <p className="server-none">{hostOf(detection.resolved.webEndpoint)} does not list {detection.resolved.server}. The login will confirm it.</p>
       )}

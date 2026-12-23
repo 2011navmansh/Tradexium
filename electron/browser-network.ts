@@ -1,7 +1,9 @@
 import path from 'node:path';
+import { isIP } from 'node:net';
 import { app, BrowserWindow, MessageChannelMain, session, type MessagePortMain, type Session } from 'electron';
 import { isBotCheck } from './bot-check';
 import { BrowserSocket, chromeUserAgent } from './browser-socket';
+import { openAddressSocket } from './mt5-server-directory';
 import type { SocketOpener } from './mt5-web-transport';
 
 const maxPayload = 104_857_600;
@@ -85,8 +87,12 @@ class RelayHost {
   }
 }
 
-export const openBrowserSocket: SocketOpener = (url) => {
+export const openBrowserSocket: SocketOpener = (url, options) => {
   const endpoint = new URL(url);
+  // A MetaQuotes access point is addressed by IP while its certificate names the broker's terminal
+  // host. Chromium refuses that pair, so those sockets go straight through Node with the chain
+  // verified against the system CAs (see openAddressSocket).
+  if (isIP(endpoint.hostname)) return openAddressSocket(url, options ?? {});
   const origin = `https://${endpoint.host}`;
   const relay = relays.get(origin) ?? new RelayHost(origin);
   relays.set(origin, relay);

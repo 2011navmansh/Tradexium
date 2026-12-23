@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { AccountProfile } from '../../../shared/protocol';
+import { isMt5Required } from '../../../shared/protocol';
 import { refreshSession, session, terminal } from '../../lib/session';
 import { useStore } from '../../lib/store';
 import { SwitchRow } from '../ui/SwitchRow';
 import { AddressCallout, AdvancedAddress, ServerField, useServerSearch } from './ServerSearch';
+import { Mt5RequiredDialog } from './Mt5RequiredDialog';
 import { failedStatus, sharedStatus, SignInFoot, useCanSaveSecret, type SignInStatus } from './SignInFoot';
 
 interface Mt5SignInProps {
@@ -28,6 +30,9 @@ export function Mt5SignIn({ profile }: Mt5SignInProps) {
   const [isPasswordSaved, setIsPasswordSaved] = useState(profile?.isPasswordSaved ?? true);
   const [isClientIdUnique, setIsClientIdUnique] = useState(false);
   const [isUniqueClientIdRequested, setIsUniqueClientIdRequested] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const guideMessage = search.detection.state === 'failed' && isMt5Required(search.detection.message) ? search.detection.message : null;
+  useEffect(() => { if (guideMessage) setIsGuideOpen(true); }, [guideMessage]);
   useEffect(() => {
     let isCancelled = false;
     void terminal.request('device.identity', {}).then((identity) => { if (!isCancelled) setIsClientIdUnique(identity.isUnique); }).catch(() => undefined);
@@ -98,6 +103,7 @@ export function Mt5SignIn({ profile }: Mt5SignInProps) {
       </div>
       <AdvancedAddress search={search} isDisabled={isBusy} />
       <AddressCallout search={search} />
+      <Mt5RequiredDialog message={isGuideOpen ? guideMessage : null} onClose={() => setIsGuideOpen(false)} />
       <SignInFoot label={isBusy ? 'Signing in…' : isFailed ? 'Try again' : 'Log in'} status={status} isBusy={isBusy} isBlocked={isBlocked} />
     </form>
   );

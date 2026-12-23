@@ -563,6 +563,7 @@ export interface BrokerServer {
 
 export const serverSources = [
   { key: 'known', label: 'Verified broker terminal', isTrusted: true },
+  { key: 'directory', label: 'MetaQuotes broker directory access point', isTrusted: true },
   { key: 'saved', label: 'Used for a previous successful login', isTrusted: true },
   { key: 'discovered', label: 'Found by searching broker hosts', isTrusted: false },
   { key: 'manual', label: 'Entered by you', isTrusted: false },
@@ -577,6 +578,18 @@ export interface ResolvedServer {
   readonly webEndpoint: string;
   readonly isListed: boolean;
   readonly source: ServerSource;
+}
+
+// A resolve error starting with this marker means the trade server has no web terminal and only
+// accepts desktop terminals. The window strips the marker and offers the local MetaTrader 5 bridge.
+export const mt5RequiredPrefix = 'MT5_DESKTOP_REQUIRED:';
+
+export function isMt5Required(error: string | null | undefined): boolean {
+  return !!error && error.startsWith(mt5RequiredPrefix);
+}
+
+export function visibleServerError(error: string): string {
+  return isMt5Required(error) ? error.slice(mt5RequiredPrefix.length).trim() : error;
 }
 
 // What the app's own window buttons ask for, in the order they are drawn. Windows has no
